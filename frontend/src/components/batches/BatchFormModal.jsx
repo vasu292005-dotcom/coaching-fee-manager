@@ -1,0 +1,300 @@
+import { useState } from 'react';
+import { batchService } from '../../services/batchService';
+import { DAYS_OF_WEEK } from '../../utils/date';
+import { isValidAmount } from '../../utils/validators';
+import { Button } from '../common/Button';
+import { Modal } from '../common/Modal';
+
+function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) {
+  const defaultClass = initialBatch?.classLevel || '11th';
+
+  const [form, setForm] = useState(() =>
+    initialBatch
+      ? {
+          batchCode: initialBatch.batchCode || initialBatch.id.toUpperCase(),
+          name: initialBatch.name,
+          classLevel: initialBatch.classLevel,
+          stream: initialBatch.stream || 'Science (PCM)',
+          subjects: (initialBatch.subjects || []).join(', '),
+          leadTeacherId: initialBatch.leadTeacherId || teachers[0]?.id || '',
+          daysOfClasses: initialBatch.daysOfClasses || ['Monday', 'Wednesday', 'Friday'],
+          startTime: initialBatch.startTime || '16:00',
+          endTime: initialBatch.endTime || '18:00',
+          monthlyFee: initialBatch.monthlyFee || 4500,
+          capacity: initialBatch.capacity || 30,
+          room: initialBatch.room || 'Hall A (201)',
+        }
+      : {
+          batchCode: batchService.suggestNextBatchCode(defaultClass, batches),
+          name: '',
+          classLevel: defaultClass,
+          stream: 'Science (PCM)',
+          subjects: 'Physics, Chemistry, Mathematics',
+          leadTeacherId: teachers[0]?.id || '',
+          daysOfClasses: ['Monday', 'Wednesday', 'Friday'],
+          startTime: '16:00',
+          endTime: '18:00',
+          monthlyFee: 4500,
+          capacity: 30,
+          room: 'Hall A (201)',
+        },
+  );
+  const [errors, setErrors] = useState({});
+
+  const handleClassChange = (classLevel) => {
+    setForm((prev) => ({
+      ...prev,
+      classLevel,
+      monthlyFee: initialBatch ? prev.monthlyFee : classLevel === '12th' ? 5000 : 4500,
+      batchCode: initialBatch
+        ? prev.batchCode
+        : batchService.suggestNextBatchCode(classLevel, batches),
+    }));
+  };
+
+  const toggleDay = (day) => {
+    setForm((prev) => {
+      const exists = prev.daysOfClasses.includes(day);
+      const updated = exists
+        ? prev.daysOfClasses.filter((d) => d !== day)
+        : DAYS_OF_WEEK.filter((d) => d === day || prev.daysOfClasses.includes(d));
+      return { ...prev, daysOfClasses: updated };
+    });
+  };
+
+  const validate = () => {
+    const next = {};
+    if (!form.batchCode.trim()) {
+      next.batchCode = 'Batch ID is required.';
+    } else if (
+      batchService.isDuplicateBatchCode(form.batchCode, batches, initialBatch?.id || null)
+    ) {
+      next.batchCode = `Batch ID "${form.batchCode.trim().toUpperCase()}" already exists.`;
+    }
+    if (!form.name.trim()) {
+      next.name = 'Batch name is required.';
+    }
+    if (form.daysOfClasses.length === 0) {
+      next.daysOfClasses = 'Select at least one class day.';
+    }
+    if (!form.startTime || !form.endTime || form.endTime <= form.startTime) {
+      next.time = 'End time must be later than start time.';
+    }
+    if (!isValidAmount(form.monthlyFee)) {
+      next.monthlyFee = 'Monthly fee must be greater than ₹0.';
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+    onSave({
+      ...form,
+      batchCode: form.batchCode.trim().toUpperCase(),
+      monthlyFee: Number(form.monthlyFee),
+      capacity: Number(form.capacity) || 30,
+    });
+    onClose();
+  };
+
+  const inputClass = (field) =>
+    `w-full h-9 px-3 text-sm rounded-lg border bg-white focus:outline-none focus:ring-2 ${
+      errors[field]
+        ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
+        : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10'
+    }`;
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Batch ID <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            value={form.batchCode}
+            onChange={(e) => setForm({ ...form, batchCode: e.target.value })}
+            placeholder="e.g., BATCH-11C"
+            className={`${inputClass('batchCode')} uppercase tabular-nums`}
+          />
+          {errors.batchCode && <p className="text-[11px] text-red-600 mt-1">{errors.batchCode}</p>}
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Batch Name <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder="e.g., Batch 11C"
+            className={inputClass('name')}
+          />
+          {errors.name && <p className="text-[11px] text-red-600 mt-1">{errors.name}</p>}
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Class</label>
+          <select
+            value={form.classLevel}
+            onChange={(e) => handleClassChange(e.target.value)}
+            className={inputClass('classLevel')}
+          >
+            <option value="11th">Class 11th</option>
+            <option value="12th">Class 12th</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Monthly Fee (₹) <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="number"
+            min="1"
+            value={form.monthlyFee}
+            onChange={(e) => setForm({ ...form, monthlyFee: e.target.value })}
+            className={`${inputClass('monthlyFee')} tabular-nums`}
+          />
+          {errors.monthlyFee && (
+            <p className="text-[11px] text-red-600 mt-1">{errors.monthlyFee}</p>
+          )}
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            Days of Classes <span className="text-red-500">*</span>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {DAYS_OF_WEEK.map((day) => {
+              const selected = form.daysOfClasses.includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => toggleDay(day)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+                    selected
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {day.slice(0, 3)}
+                </button>
+              );
+            })}
+          </div>
+          {errors.daysOfClasses && (
+            <p className="text-[11px] text-red-600 mt-1">{errors.daysOfClasses}</p>
+          )}
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Start Time <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="time"
+            value={form.startTime}
+            onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+            className={`${inputClass('time')} tabular-nums`}
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            End Time <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="time"
+            value={form.endTime}
+            onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+            className={`${inputClass('time')} tabular-nums`}
+          />
+          {errors.time && <p className="text-[11px] text-red-600 mt-1">{errors.time}</p>}
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Stream</label>
+          <input
+            type="text"
+            value={form.stream}
+            onChange={(e) => setForm({ ...form, stream: e.target.value })}
+            className={inputClass('stream')}
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Lead Faculty</label>
+          <select
+            value={form.leadTeacherId}
+            onChange={(e) => setForm({ ...form, leadTeacherId: e.target.value })}
+            className={inputClass('leadTeacherId')}
+          >
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Classroom</label>
+          <input
+            type="text"
+            value={form.room}
+            onChange={(e) => setForm({ ...form, room: e.target.value })}
+            className={inputClass('room')}
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">Seat Capacity</label>
+          <input
+            type="number"
+            min="1"
+            value={form.capacity}
+            onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+            className={`${inputClass('capacity')} tabular-nums`}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit">{initialBatch ? 'Save Batch' : 'Create Batch'}</Button>
+      </div>
+    </form>
+  );
+}
+
+export function BatchFormModal({ isOpen, onClose, users, batches, initialBatch, onSave }) {
+  const teachers = users.filter((u) => u.status === 'active');
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={initialBatch ? 'Edit Batch' : 'Create New Batch'}
+      subtitle="Configure batch schedule, class days, timings, and monthly fee"
+    >
+      {isOpen && (
+        <BatchFormContent
+          key={initialBatch?.id || 'new-batch'}
+          teachers={teachers}
+          batches={batches}
+          initialBatch={initialBatch}
+          onClose={onClose}
+          onSave={onSave}
+        />
+      )}
+    </Modal>
+  );
+}

@@ -1,0 +1,42 @@
+export const MOCK_ACTIVITY = [
+  {
+    id: 'act-1',
+    type: 'payment_verified',
+    title: 'UPI payment collected from Nandini Rao',
+    detail: 'Batch 12A · ₹5,000 for Dec 2026 (UTR 202612410114)',
+    timestamp: 'Today, 09:42 AM',
+    actor: 'Rajesh Sharma',
+  },
+  {
+    id: 'act-2',
+    type: 'payment_verified',
+    title: 'UPI payment collected from Tanvi Agarwal',
+    detail: 'Batch 12B · ₹3,800 for Dec 2026',
+    timestamp: 'Today, 09:15 AM',
+    actor: 'Rajesh Sharma',
+  },
+  {
+    id: 'act-3',
+    type: 'screenshot_ai',
+    title: 'WhatsApp receipt queued for Kabir Verma',
+    detail: 'Batch 11A · ₹4,500 extracted via AI (96% confidence)',
+    timestamp: 'Today, 08:42 AM',
+    actor: 'Dr. Meera Iyer',
+  },
+  {
+    id: 'act-4',
+    type: 'reminder_sent',
+    title: 'Fee due reminder prepared for Arjun Deswal',
+    detail: 'Batch 12A · Nov 2026 pending balance ₹5,000',
+    timestamp: 'Yesterday, 06:30 PM',
+    actor: 'Rajesh Sharma',
+  },
+  {
+    id: 'act-5',
+    type: 'payment_partial',
+    title: 'Partial fee received from Diya Kulkarni',
+    detail: 'Batch 11A · ₹2,000 cash received (₹2,000 remaining)',
+    timestamp: '06 Dec 2026, 05:10 PM',
+    actor: 'Rajesh Sharma',
+  },
+];
