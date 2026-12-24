@@ -16,7 +16,7 @@ export function MobileNav() {
 
   return (
     <nav
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/90 px-2 py-1.5 grid grid-cols-4 gap-1 shadow-[0_-4px_20px_rgba(15,23,42,0.06)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#fafaf8]/95 backdrop-blur-md border-t border-[#e6e5e0] px-2 py-1.5 grid grid-cols-4 gap-1 shadow-[0_-4px_20px_rgba(17,18,20,0.06)]"
       aria-label="Mobile quick navigation"
     >
       {items.map((item) => {
@@ -28,8 +28,8 @@ export function MobileNav() {
             className={({ isActive }) =>
               `flex flex-col items-center justify-center min-h-[46px] py-1 rounded-xl text-[11px] font-medium transition-all ${
                 isActive
-                  ? 'text-indigo-700 bg-indigo-50/90 font-semibold'
-                  : 'text-slate-500 hover:text-slate-900'
+                  ? 'text-[#111214] bg-white ring-1 ring-[#e2e1dc] shadow-2xs font-semibold'
+                  : 'text-stone-500 hover:text-[#111214]'
               }`
             }
           >

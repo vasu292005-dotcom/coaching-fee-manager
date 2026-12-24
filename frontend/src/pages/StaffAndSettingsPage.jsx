@@ -92,7 +92,7 @@ export function StaffAndSettingsPage() {
                 minLength={2}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+                className="w-full h-9 pl-9 pr-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
               />
             </div>
           </div>
@@ -134,24 +134,24 @@ export function StaffAndSettingsPage() {
                 type="text"
                 value={centreForm.centreName}
                 onChange={(e) => setCentreForm({ ...centreForm, centreName: e.target.value })}
-                className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+                className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-stone-700 mb-1">
                 Official UPI ID (for Fee Reminders)
               </label>
               <input
                 type="text"
                 value={centreForm.upiId}
                 onChange={(e) => setCentreForm({ ...centreForm, upiId: e.target.value })}
-                className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+                className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-stone-700 mb-1">
                 Monthly Due Day (1–28)
               </label>
               <input
@@ -160,24 +160,24 @@ export function StaffAndSettingsPage() {
                 max="28"
                 value={centreForm.monthlyDueDay}
                 onChange={(e) => setCentreForm({ ...centreForm, monthlyDueDay: e.target.value })}
-                className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+                className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-stone-700 mb-1">
                 Academic Session
               </label>
               <input
                 type="text"
                 value={centreForm.academicSession}
                 onChange={(e) => setCentreForm({ ...centreForm, academicSession: e.target.value })}
-                className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+                className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-stone-700 mb-1">
                 WhatsApp Reminder Template
               </label>
               <textarea
@@ -186,7 +186,7 @@ export function StaffAndSettingsPage() {
                 onChange={(e) =>
                   setCentreForm({ ...centreForm, whatsappReminderTemplate: e.target.value })
                 }
-                className="w-full p-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+                className="w-full p-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
               />
             </div>
           </div>

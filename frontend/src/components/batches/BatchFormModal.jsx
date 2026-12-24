@@ -123,10 +123,10 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
   };
 
   const inputClass = (field) =>
-    `w-full h-9 px-3 text-sm rounded-lg border bg-white transition-all focus:outline-none focus:ring-3 ${
+    `w-full h-9 px-3 text-sm rounded-lg border bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 ${
       errors[field]
         ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
-        : 'border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-500/12'
+        : 'border-[#e2e1dc] focus:border-[#111214] focus:ring-[#111214]/8'
     }`;
 
   return (
@@ -220,8 +220,8 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
                   onClick={() => toggleDay(day)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-all ${
                     selected
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                      ? 'bg-[#111214] text-white border-[#111214]'
+                      : 'bg-[#fafaf8] text-stone-600 border-[#e2e1dc] hover:bg-white hover:text-[#111214]'
                   }`}
                 >
                   {day.slice(0, 3)}

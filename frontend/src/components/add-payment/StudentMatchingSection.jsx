@@ -134,7 +134,7 @@ export function StudentMatchingSection({
         <select
           value={selectedStudentId}
           onChange={(e) => onSelectStudent(e.target.value)}
-          className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+          className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
         >
           <option value="">-- Select registered student --</option>
           {activeStudents.map((stu) => {

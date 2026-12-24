@@ -1,93 +1,93 @@
 const STYLES = {
   // Class levels
   '11th': {
-    pill: 'bg-sky-50 text-sky-700 ring-sky-600/20',
-    dot: 'bg-sky-500',
+    pill: 'bg-stone-100 text-stone-800 ring-stone-300/80',
+    dot: 'bg-stone-600',
   },
   '12th': {
-    pill: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-    dot: 'bg-indigo-500',
+    pill: 'bg-[#111214]/[0.06] text-[#111214] ring-[#111214]/15',
+    dot: 'bg-[#111214]',
   },
   // Student active state
   active: {
-    pill: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-    dot: 'bg-emerald-500',
+    pill: 'bg-emerald-50/90 text-emerald-800 ring-emerald-600/20',
+    dot: 'bg-emerald-600',
   },
   inactive: {
-    pill: 'bg-slate-100 text-slate-600 ring-slate-500/20',
-    dot: 'bg-slate-400',
+    pill: 'bg-stone-100 text-stone-500 ring-stone-300/70',
+    dot: 'bg-stone-400',
   },
   // Monthly dues status
   paid: {
-    pill: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-    dot: 'bg-emerald-500',
+    pill: 'bg-emerald-50/90 text-emerald-800 ring-emerald-600/20',
+    dot: 'bg-emerald-600',
   },
   settled: {
-    pill: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-    dot: 'bg-emerald-500',
+    pill: 'bg-emerald-50/90 text-emerald-800 ring-emerald-600/20',
+    dot: 'bg-emerald-600',
   },
   partial: {
-    pill: 'bg-amber-50 text-amber-800 ring-amber-600/20',
+    pill: 'bg-amber-50/90 text-amber-800 ring-amber-600/25',
     dot: 'bg-amber-500',
   },
   pending: {
-    pill: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-    dot: 'bg-rose-500',
+    pill: 'bg-rose-50/90 text-rose-800 ring-rose-600/20',
+    dot: 'bg-rose-600',
   },
   overdue: {
-    pill: 'bg-red-50 text-red-700 ring-red-600/20',
-    dot: 'bg-red-500',
+    pill: 'bg-rose-100/80 text-rose-900 ring-rose-600/25',
+    dot: 'bg-rose-700',
   },
   // Payment ledger reconciliation statuses
   recorded: {
-    pill: 'bg-slate-100 text-slate-700 ring-slate-500/20',
-    dot: 'bg-slate-500',
+    pill: 'bg-stone-100 text-stone-700 ring-stone-300/80',
+    dot: 'bg-stone-500',
   },
   needs_verification: {
-    pill: 'bg-amber-50 text-amber-800 ring-amber-600/20',
+    pill: 'bg-amber-50/90 text-amber-800 ring-amber-600/25',
     dot: 'bg-amber-500',
   },
   reconciled: {
-    pill: 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-    dot: 'bg-emerald-500',
+    pill: 'bg-emerald-50/90 text-emerald-800 ring-emerald-600/20',
+    dot: 'bg-emerald-600',
   },
   reversed: {
-    pill: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-    dot: 'bg-rose-500',
+    pill: 'bg-rose-50/90 text-rose-800 ring-rose-600/20',
+    dot: 'bg-rose-600',
   },
   rejected: {
-    pill: 'bg-rose-50 text-rose-700 ring-rose-600/20',
-    dot: 'bg-rose-500',
+    pill: 'bg-rose-50/90 text-rose-800 ring-rose-600/20',
+    dot: 'bg-rose-600',
   },
   // Roles
   admin: {
-    pill: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-    dot: 'bg-indigo-500',
+    pill: 'bg-stone-100 text-[#111214] ring-stone-300/80',
+    dot: 'bg-[#111214]',
   },
   teacher: {
-    pill: 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-    dot: 'bg-indigo-500',
+    pill: 'bg-emerald-50/80 text-emerald-800 ring-emerald-600/20',
+    dot: 'bg-emerald-600',
   },
   staff: {
-    pill: 'bg-slate-100 text-slate-700 ring-slate-500/20',
-    dot: 'bg-slate-500',
+    pill: 'bg-stone-100 text-stone-700 ring-stone-300/80',
+    dot: 'bg-stone-500',
   },
   // Billing cycles / Fee patterns
   monthly: {
-    pill: 'bg-slate-100 text-slate-700 ring-slate-500/20',
-    dot: 'bg-slate-500',
+    pill: 'bg-stone-100 text-stone-700 ring-stone-300/80',
+    dot: 'bg-stone-500',
   },
   quarterly: {
-    pill: 'bg-violet-50 text-violet-700 ring-violet-600/20',
-    dot: 'bg-violet-500',
+    pill: 'bg-sky-50/90 text-sky-800 ring-sky-600/20',
+    dot: 'bg-sky-600',
   },
   half_yearly: {
-    pill: 'bg-cyan-50 text-cyan-700 ring-cyan-600/20',
-    dot: 'bg-cyan-500',
+    pill: 'bg-teal-50/90 text-teal-800 ring-teal-600/20',
+    dot: 'bg-teal-600',
   },
   annual: {
-    pill: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-    dot: 'bg-amber-500',
+    pill: 'bg-amber-50/90 text-amber-800 ring-amber-600/25',
+    dot: 'bg-amber-600',
   },
 };
 
@@ -119,7 +119,7 @@ export function Badge({ variant = 'recorded', children, className = '', showDot 
   const cfg = STYLES[variant] || STYLES.recorded;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium ring-1 ring-inset whitespace-nowrap leading-4 ${cfg.pill} ${className}`}
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium ring-1 ring-inset whitespace-nowrap leading-4 ${cfg.pill} ${className}`}
     >
       {showDot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} aria-hidden="true" />}
       {children || LABELS[variant] || variant}

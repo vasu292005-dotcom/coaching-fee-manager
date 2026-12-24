@@ -71,22 +71,22 @@ export function ExtractedDetailsSection({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Student Name</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Student Name</label>
           <input
             type="text"
             value={extracted.studentName}
             onChange={(e) => onChangeField('studentName', e.target.value)}
             placeholder="Extracted student name"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Class</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Class</label>
           <select
             value={extracted.classLevel}
             onChange={(e) => onChangeField('classLevel', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           >
             <option value="">Not detected</option>
             <option value="11th">11th</option>
@@ -95,69 +95,69 @@ export function ExtractedDetailsSection({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Batch Name</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Batch Name</label>
           <input
             type="text"
             value={extracted.batchName}
             onChange={(e) => onChangeField('batchName', e.target.value)}
             placeholder="e.g., Batch 11A"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Class Days</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Class Days</label>
           <input
             type="text"
             value={extracted.classDays}
             onChange={(e) => onChangeField('classDays', e.target.value)}
             placeholder="e.g., Monday, Wednesday, Friday"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Amount (₹)</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Amount (₹)</label>
           <input
             type="number"
             min="1"
             value={extracted.amount}
             onChange={(e) => onChangeField('amount', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Transaction ID</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Transaction ID</label>
           <input
             type="text"
             value={extracted.transactionId}
             onChange={(e) => onChangeField('transactionId', e.target.value)}
             placeholder="Enter UPI / Bank Ref ID"
-            className={`w-full h-9 px-3 text-sm rounded-lg border bg-white font-mono transition-all focus:outline-none focus:ring-3 ${
+            className={`w-full h-9 px-3 text-sm rounded-lg border bg-[#fafaf8] focus:bg-white font-mono transition-all focus:outline-none focus:ring-3 ${
               isDuplicateTxn
                 ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-500/15'
-                : 'border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-500/12'
+                : 'border-[#e2e1dc] focus:border-[#111214] focus:ring-[#111214]/8'
             }`}
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Transaction Date</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Transaction Date</label>
           <input
             type="date"
             value={extracted.transactionDate}
             onChange={(e) => onChangeField('transactionDate', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Payment Method</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Payment Method</label>
           <select
             value={extracted.paymentMethod}
             onChange={(e) => onChangeField('paymentMethod', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           >
             <option value="UPI">UPI</option>
             <option value="Bank Transfer">Bank Transfer</option>
@@ -166,24 +166,24 @@ export function ExtractedDetailsSection({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Sender Name</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Sender Name</label>
           <input
             type="text"
             value={extracted.senderName}
             onChange={(e) => onChangeField('senderName', e.target.value)}
             placeholder="UPI payer / guardian name"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">
+          <label className="block text-xs font-medium text-stone-700 mb-1">
             Reconciliation Status
           </label>
           <select
             value={extracted.paymentStatus}
             onChange={(e) => onChangeField('paymentStatus', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
           >
             <option value="needs_verification">Needs verification (Recommended)</option>
             <option value="recorded">Recorded (Desk entry)</option>

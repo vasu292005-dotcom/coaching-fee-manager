@@ -38,12 +38,12 @@ export function DataTable({
   };
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+    <div className="bg-white rounded-2xl border border-[#e6e5e0] shadow-[0_1px_2px_rgba(17,18,20,0.025)] overflow-hidden">
       {/* Desktop Table */}
       <div className={mobileCardRender ? 'hidden md:block overflow-x-auto' : 'overflow-x-auto'}>
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-slate-50/85 border-b border-slate-200/85 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <tr className="bg-[#fafaf8] border-b border-[#ecebe6] text-[11px] font-medium uppercase tracking-[0.06em] text-stone-500">
               {columns.map((col) => (
                 <th
                   key={col.key}
@@ -54,7 +54,7 @@ export function DataTable({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 text-[13px]">
+          <tbody className="divide-y divide-[#f1f0ec] text-[13px]">
             {visibleData.map((row, idx) => (
               <tr
                 key={resolveRowKey(row, idx)}
@@ -70,10 +70,10 @@ export function DataTable({
                       }
                     : undefined
                 }
-                className={`transition-colors duration-100 ${
+                className={`group transition-colors duration-100 ${
                   onRowClick
-                    ? 'hover:bg-indigo-50/35 cursor-pointer focus-visible:outline-none focus-visible:bg-indigo-50/40'
-                    : 'hover:bg-slate-50/75'
+                    ? 'hover:bg-[#fafaf7] cursor-pointer focus-visible:outline-none focus-visible:bg-[#fafaf7]'
+                    : 'hover:bg-[#fafaf7]'
                 }`}
               >
                 {columns.map((col) => (
@@ -89,12 +89,12 @@ export function DataTable({
 
       {/* Mobile Cards */}
       {mobileCardRender && (
-        <div className="md:hidden divide-y divide-slate-100">
+        <div className="md:hidden divide-y divide-[#f1f0ec]">
           {visibleData.map((row, idx) => (
             <div
               key={resolveRowKey(row, idx)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`p-4 transition-colors ${onRowClick ? 'hover:bg-slate-50 cursor-pointer active:bg-slate-100/70' : ''}`}
+              className={`p-4 transition-colors ${onRowClick ? 'hover:bg-[#fafaf7] cursor-pointer active:bg-[#f4f4f1]' : ''}`}
             >
               {mobileCardRender(row)}
             </div>
@@ -104,11 +104,11 @@ export function DataTable({
 
       {/* Pagination Footer */}
       {shouldPaginate && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-slate-50/70 border-t border-slate-200/80 text-xs text-slate-500">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-[#fafaf8] border-t border-[#ecebe6] text-xs text-stone-500">
           <span className="tabular-nums">
-            Showing <strong className="font-semibold text-slate-700">{startIdx + 1}</strong>–
-            <strong className="font-semibold text-slate-700">{endIdx}</strong> of{' '}
-            <strong className="font-semibold text-slate-700">{totalItems}</strong>
+            Showing <strong className="font-semibold text-[#111214]">{startIdx + 1}</strong>–
+            <strong className="font-semibold text-[#111214]">{endIdx}</strong> of{' '}
+            <strong className="font-semibold text-[#111214]">{totalItems}</strong>
           </span>
 
           <div className="flex items-center gap-1.5">
@@ -116,19 +116,19 @@ export function DataTable({
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#e2e1dc] bg-white text-[#111214] font-medium hover:bg-[#fafaf8] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               Prev
             </button>
-            <span className="px-2 font-medium text-slate-700 tabular-nums">
-              Page {safePage} / {totalPages}
+            <span className="px-2 font-medium text-[#111214] tabular-nums">
+              {safePage} / {totalPages}
             </span>
             <button
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md border border-slate-200 bg-white text-slate-700 font-medium hover:bg-slate-50 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#e2e1dc] bg-white text-[#111214] font-medium hover:bg-[#fafaf8] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
             >
               Next
               <ChevronRight className="w-3.5 h-3.5" />

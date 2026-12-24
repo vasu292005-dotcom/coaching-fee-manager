@@ -1,11 +1,8 @@
 import {
-  AlertCircle,
   CheckCircle2,
-  Clock,
   Download,
   History,
   MessageCircle,
-  Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
@@ -14,8 +11,8 @@ import { Button } from '../components/common/Button';
 import { DataTable } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { FilterBar, SelectFilter } from '../components/common/FilterBar';
+import { MetricStrip } from '../components/common/MetricStrip';
 import { SearchBar } from '../components/common/SearchBar';
-import { StatCard } from '../components/common/StatCard';
 import { PageHeader } from '../components/layout/PageHeader';
 import { RecordPaymentModal } from '../components/payments/RecordPaymentModal';
 import { WhatsAppReminderModal } from '../components/payments/WhatsAppReminderModal';
@@ -269,37 +266,35 @@ export function PendingFeesPage() {
         }
       />
 
-      {/* Top KPI Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Remaining Balance"
-          value={formatINR(kpis.totalRemaining)}
-          subtext={`${filteredDues.length} unpaid/partial installment${filteredDues.length === 1 ? '' : 's'}`}
-          icon={AlertCircle}
-          tone="danger"
-        />
-        <StatCard
-          label="Overdue (>15 days)"
-          value={formatINR(kpis.overdueAmount)}
-          subtext={`Due on ${settings.monthlyDueDay}th of month`}
-          icon={Clock}
-          tone="danger"
-        />
-        <StatCard
-          label="Students with Dues"
-          value={kpis.uniqueStudents}
-          subtext="Active Class 11th & 12th"
-          icon={Users}
-          tone="navy"
-        />
-        <StatCard
-          label="Partially Paid"
-          value={kpis.partialCount}
-          subtext="Installments partly allocated"
-          icon={CheckCircle2}
-          tone="neutral"
-        />
-      </div>
+      {/* Unified Hairline Metric Strip */}
+      <MetricStrip
+        items={[
+          {
+            label: 'Remaining Balance',
+            value: formatINR(kpis.totalRemaining),
+            subtext: `${filteredDues.length} unpaid/partial installment${filteredDues.length === 1 ? '' : 's'}`,
+            tone: 'danger',
+          },
+          {
+            label: 'Overdue (>15 days)',
+            value: formatINR(kpis.overdueAmount),
+            subtext: `Due on ${settings.monthlyDueDay}th of month`,
+            tone: 'danger',
+          },
+          {
+            label: 'Students with Dues',
+            value: kpis.uniqueStudents,
+            subtext: 'Active Class 11th & 12th',
+            tone: 'ink',
+          },
+          {
+            label: 'Partially Paid',
+            value: kpis.partialCount,
+            subtext: 'Installments partly allocated',
+            tone: 'warning',
+          },
+        ]}
+      />
 
       {/* Search & Filters */}
       <FilterBar>

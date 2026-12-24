@@ -207,7 +207,7 @@ export function FeeAllocationSection({
                         className={`w-full h-9 px-3 text-sm rounded-lg border tabular-nums transition-all focus:outline-none focus:ring-3 ${
                           exceedsDue
                             ? 'border-rose-400 bg-rose-50 focus:border-rose-600 focus:ring-rose-500/15'
-                            : 'border-slate-200/90 bg-white focus:border-indigo-500 focus:ring-indigo-500/12'
+                            : 'border-[#e2e1dc] bg-[#fafaf8] focus:bg-white focus:border-[#111214] focus:ring-[#111214]/8'
                         }`}
                       />
                     </div>

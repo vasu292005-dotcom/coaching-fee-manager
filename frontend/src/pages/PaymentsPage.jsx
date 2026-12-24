@@ -1,12 +1,9 @@
 import {
-  AlertTriangle,
-  CheckCircle2,
   CreditCard,
   Eye,
   FileImage,
   History,
   Plus,
-  RotateCcw,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -16,8 +13,8 @@ import { Button } from '../components/common/Button';
 import { DataTable } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { FilterBar, SelectFilter } from '../components/common/FilterBar';
+import { MetricStrip } from '../components/common/MetricStrip';
 import { SearchBar } from '../components/common/SearchBar';
-import { StatCard } from '../components/common/StatCard';
 import { PageHeader } from '../components/layout/PageHeader';
 import { PaymentDetailDrawer } from '../components/payments/PaymentDetailDrawer';
 import { ScreenshotModal } from '../components/payments/ScreenshotModal';
@@ -304,7 +301,7 @@ export function PaymentsPage() {
         actions={
           <Link
             to="/add-payment"
-            className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition-colors"
+            className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-[13px] font-medium bg-[#111214] text-white hover:bg-[#24262b] shadow-xs transition-all"
           >
             <Plus className="w-4 h-4" />
             Add Payment
@@ -312,45 +309,46 @@ export function PaymentsPage() {
         }
       />
 
-      {/* Top 4 Status KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Reconciled Payments"
-          value={formatINR(kpis.reconciled)}
-          subtext="Verified in bank / cash ledger"
-          icon={CheckCircle2}
-          tone="success"
-          onClick={() => setStatusFilter(statusFilter === 'reconciled' ? 'all' : 'reconciled')}
-        />
-        <StatCard
-          label="Recorded (Awaiting Match)"
-          value={formatINR(kpis.recorded)}
-          subtext="Logged by staff, pending bank match"
-          icon={CreditCard}
-          tone="navy"
-          onClick={() => setStatusFilter(statusFilter === 'recorded' ? 'all' : 'recorded')}
-        />
-        <StatCard
-          label="Needs Verification"
-          value={kpis.needsVerificationCount}
-          subtext={`${formatINR(kpis.needsVerificationAmount)} screenshot-only`}
-          icon={AlertTriangle}
-          tone="neutral"
-          onClick={() =>
-            setStatusFilter(
-              statusFilter === 'needs_verification' ? 'all' : 'needs_verification',
-            )
-          }
-        />
-        <StatCard
-          label="Reversed Transactions"
-          value={formatINR(kpis.reversed)}
-          subtext="Excluded from settled fee totals"
-          icon={RotateCcw}
-          tone="danger"
-          onClick={() => setStatusFilter(statusFilter === 'reversed' ? 'all' : 'reversed')}
-        />
-      </div>
+      {/* Unified Clickable Status Metric Strip */}
+      <MetricStrip
+        items={[
+          {
+            label: 'Reconciled Payments',
+            value: formatINR(kpis.reconciled),
+            subtext: 'Verified in bank / cash ledger',
+            tone: 'success',
+            active: statusFilter === 'reconciled',
+            onClick: () => setStatusFilter(statusFilter === 'reconciled' ? 'all' : 'reconciled'),
+          },
+          {
+            label: 'Recorded (Awaiting Match)',
+            value: formatINR(kpis.recorded),
+            subtext: 'Logged by desk, pending bank match',
+            tone: 'ink',
+            active: statusFilter === 'recorded',
+            onClick: () => setStatusFilter(statusFilter === 'recorded' ? 'all' : 'recorded'),
+          },
+          {
+            label: 'Needs Verification',
+            value: kpis.needsVerificationCount,
+            subtext: `${formatINR(kpis.needsVerificationAmount)} screenshot-only`,
+            tone: 'warning',
+            active: statusFilter === 'needs_verification',
+            onClick: () =>
+              setStatusFilter(
+                statusFilter === 'needs_verification' ? 'all' : 'needs_verification',
+              ),
+          },
+          {
+            label: 'Reversed Transactions',
+            value: formatINR(kpis.reversed),
+            subtext: 'Excluded from settled fee totals',
+            tone: 'danger',
+            active: statusFilter === 'reversed',
+            onClick: () => setStatusFilter(statusFilter === 'reversed' ? 'all' : 'reversed'),
+          },
+        ]}
+      />
 
       {/* Student Complete Payment History Banner (when active) */}
       {historyStudent && (

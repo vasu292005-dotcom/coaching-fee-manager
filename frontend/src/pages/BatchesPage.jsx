@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Layers, Plus, Users } from 'lucide-react';
+import { Layers, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { BatchCard } from '../components/batches/BatchCard';
@@ -8,9 +8,9 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card, CardHeader } from '../components/common/Card';
 import { EmptyState } from '../components/common/EmptyState';
-import { FilterBar, SelectFilter } from '../components/common/FilterBar';
+import { FilterBar } from '../components/common/FilterBar';
+import { MetricStrip } from '../components/common/MetricStrip';
 import { SearchBar } from '../components/common/SearchBar';
-import { StatCard } from '../components/common/StatCard';
 import { PageHeader } from '../components/layout/PageHeader';
 import { useAuth } from '../hooks/useAuth';
 import { useCoachingData } from '../hooks/useCoachingData';
@@ -186,46 +186,44 @@ export function BatchesPage() {
         }
       />
 
-      {/* Top Batch Summary Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Batches"
-          value={summary.totalBatches}
-          subtext="Configured coaching batches"
-          icon={Layers}
-          tone="navy"
-        />
-        <StatCard
-          label="Class 11th Batches"
-          value={summary.class11Count}
-          subtext="Foundation & board batches"
-          icon={BookOpen}
-          tone="neutral"
-        />
-        <StatCard
-          label="Class 12th Batches"
-          value={summary.class12Count}
-          subtext="Board & competitive batches"
-          icon={GraduationCap}
-          tone="neutral"
-        />
-        <StatCard
-          label="Assigned Students"
-          value={summary.totalAssigned}
-          subtext="Distributed across batches"
-          icon={Users}
-          tone="success"
-        />
-      </div>
+      {/* Unified Hairline Metric Strip */}
+      <MetricStrip
+        items={[
+          {
+            label: 'Total Batches',
+            value: summary.totalBatches,
+            subtext: 'Configured coaching batches',
+            tone: 'ink',
+          },
+          {
+            label: 'Class 11th Batches',
+            value: summary.class11Count,
+            subtext: 'Foundation & board batches',
+            tone: 'neutral',
+          },
+          {
+            label: 'Class 12th Batches',
+            value: summary.class12Count,
+            subtext: 'Board & competitive batches',
+            tone: 'neutral',
+          },
+          {
+            label: 'Assigned Students',
+            value: summary.totalAssigned,
+            subtext: 'Distributed across batches',
+            tone: 'success',
+          },
+        ]}
+      />
 
       {/* Batch-Wise Student Count Strip */}
-      <Card padding="p-4">
+      <Card padding="p-4 sm:p-5">
         <CardHeader
-          title="Batch-Wise Student Counts"
-          subtitle="Live student headcount per batch (click any pill to view or reassign students)"
+          title="Batch Capacity Overview"
+          subtitle="Click any batch pill to inspect or reassign enrolled students"
           className="mb-3"
         />
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2">
           {batches.map((b) => {
             const counts = batchCounts.get(b.id) || { assigned: 0, active: 0 };
             return (
@@ -233,18 +231,18 @@ export function BatchesPage() {
                 key={b.id}
                 type="button"
                 onClick={() => setViewingBatchId(b.id)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 hover:bg-indigo-50/30 text-xs cursor-pointer transition-all shadow-2xs"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#fafaf8] border border-[#e2e1dc] hover:bg-white hover:border-[#111214] text-xs cursor-pointer transition-all"
               >
-                <span className="font-semibold text-slate-900">{b.name}</span>
+                <span className="font-semibold text-[#111214]">{b.name}</span>
                 <Badge variant={b.classLevel} showDot={false} className="text-[10px] py-0 px-1.5" />
                 <span
-                  className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${
+                  className={`px-2 py-0.5 rounded-md font-semibold tabular-nums ${
                     counts.assigned === 0
-                      ? 'bg-slate-100 text-slate-500'
-                      : 'bg-emerald-50 text-emerald-700'
+                      ? 'bg-stone-100 text-stone-500'
+                      : 'bg-emerald-50 text-emerald-800'
                   }`}
                 >
-                  {counts.assigned} student{counts.assigned === 1 ? '' : 's'}
+                  {counts.assigned}
                 </span>
               </button>
             );
@@ -252,23 +250,33 @@ export function BatchesPage() {
         </div>
       </Card>
 
-      {/* Search & Class Filter */}
+      {/* Segmented Class Filter + Search */}
       <FilterBar>
+        <div className="inline-flex p-1 rounded-xl bg-[#f3f3f0] border border-[#e6e5e0] shrink-0">
+          {[
+            { value: 'all', label: 'All Classes' },
+            { value: '11th', label: 'Class 11th' },
+            { value: '12th', label: 'Class 12th' },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setClassFilter(opt.value)}
+              className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                classFilter === opt.value
+                  ? 'bg-white text-[#111214] shadow-2xs ring-1 ring-[#e2e1dc]'
+                  : 'text-stone-600 hover:text-[#111214]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
         <SearchBar
           value={search}
           onChange={setSearch}
           placeholder="Search batches by ID, name, days (e.g., Monday), or stream..."
           className="flex-1 min-w-[240px]"
-        />
-        <SelectFilter
-          label="Filter by Class"
-          value={classFilter}
-          onChange={setClassFilter}
-          options={[
-            { value: 'all', label: 'All Classes (11th & 12th)' },
-            { value: '11th', label: 'Class 11th Batches' },
-            { value: '12th', label: 'Class 12th Batches' },
-          ]}
         />
       </FilterBar>
 

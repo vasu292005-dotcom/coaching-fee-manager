@@ -1,8 +1,9 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useCoachingData } from '../../hooks/useCoachingData';
 import { Button } from '../common/Button';
+import { CommandMenu } from '../common/CommandMenu';
 import { LoadingState } from '../common/LoadingState';
 import { ToastContainer } from '../common/ToastContainer';
 import { Header } from './Header';
@@ -13,10 +14,22 @@ export function AppLayout() {
   const { isLoading, apiError, refreshData } = useCoachingData();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex bg-[#f7f7f5] text-[#111214]">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -27,13 +40,14 @@ export function AppLayout() {
       <div className="flex-1 min-w-0 flex flex-col">
         <Header
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenCommandMenu={() => setCommandOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-7 pb-24 lg:pb-10 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12 max-w-[1400px] w-full mx-auto">
           {apiError && (
-            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200/90 text-xs text-rose-800 shadow-xs">
+            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span className="font-medium">{apiError}</span>
@@ -58,6 +72,11 @@ export function AppLayout() {
         </main>
       </div>
 
+      <CommandMenu
+        isOpen={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        onApplySearch={setSearchQuery}
+      />
       <MobileNav />
       <ToastContainer />
     </div>

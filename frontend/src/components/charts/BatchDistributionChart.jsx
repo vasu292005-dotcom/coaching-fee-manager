@@ -1,19 +1,13 @@
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { ChartTooltip } from './ChartTooltip';
 
-const BATCH_COLORS = ['#4f46e5', '#059669', '#0ea5e9', '#8b5cf6', '#f59e0b'];
+const BATCH_COLORS = ['#111214', '#047857', '#0284c7', '#d97706', '#64748b'];
 
-const TOOLTIP_STYLE = {
-  backgroundColor: '#ffffff',
-  borderRadius: '12px',
-  border: '1px solid #e2e8f0',
-  boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.1)',
-  fontSize: '12px',
-  padding: '8px 12px',
-};
+export function BatchDistributionChart({ data, height = 265 }) {
+  const totalStudents = data.reduce((sum, item) => sum + Number(item.students || 0), 0);
 
-export function BatchDistributionChart({ data, height = 270 }) {
   return (
-    <div style={{ width: '100%', height }}>
+    <div className="relative" style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
@@ -33,16 +27,27 @@ export function BatchDistributionChart({ data, height = 270 }) {
             ))}
           </Pie>
           <Tooltip
-            formatter={(val, name) => [`${val} students`, name]}
-            contentStyle={TOOLTIP_STYLE}
+            content={
+              <ChartTooltip valueFormatter={(val) => `${val} student${val === 1 ? '' : 's'}`} />
+            }
           />
           <Legend
             iconType="circle"
-            iconSize={8}
-            wrapperStyle={{ fontSize: '11px', color: '#475569', paddingTop: '6px' }}
+            iconSize={7}
+            wrapperStyle={{ fontSize: '11px', color: '#57534e', paddingTop: '6px' }}
           />
         </PieChart>
       </ResponsiveContainer>
+
+      {/* Center total callout inside donut */}
+      <div className="pointer-events-none absolute inset-x-0 top-[43%] -translate-y-1/2 flex flex-col items-center justify-center">
+        <span className="text-xl font-bold font-display text-[#111214] tabular-nums leading-none">
+          {totalStudents}
+        </span>
+        <span className="text-[10px] uppercase tracking-wider text-stone-400 font-medium mt-1">
+          Active
+        </span>
+      </div>
     </div>
   );
 }

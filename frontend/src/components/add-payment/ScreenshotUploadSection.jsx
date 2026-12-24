@@ -76,14 +76,14 @@ export function ScreenshotUploadSection({
             setDragging(false);
             validateAndLoad(e.dataTransfer.files);
           }}
-          className={`rounded-xl border-2 border-dashed p-8 text-center transition-all bg-slate-50/60 ${
+          className={`rounded-2xl border-2 border-dashed p-8 text-center transition-all bg-[#fafaf8] ${
             dragging
-              ? 'border-indigo-500 bg-indigo-50/50 scale-[0.995]'
-              : 'border-slate-300/90 hover:border-indigo-400 hover:bg-slate-50'
+              ? 'border-[#111214] bg-[#f1f0ec]'
+              : 'border-[#dcdbd4] hover:border-[#111214]/40 hover:bg-white'
           }`}
         >
-          <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200/90 text-indigo-600 flex items-center justify-center mx-auto mb-3 shadow-xs">
-            <UploadCloud className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-xl bg-white border border-[#e2e1dc] text-[#111214] flex items-center justify-center mx-auto mb-3 shadow-2xs">
+            <UploadCloud className="w-5 h-5" />
           </div>
           <p className="text-sm font-semibold text-slate-900">
             Drag and drop WhatsApp screenshot here

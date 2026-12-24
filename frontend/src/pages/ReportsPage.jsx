@@ -3,12 +3,11 @@ import {
   BarChart3,
   CheckCircle2,
   Download,
-  IndianRupee,
-  Percent,
   Users,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { ChartTooltip } from '../components/charts/ChartTooltip';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card, CardHeader } from '../components/common/Card';
@@ -16,7 +15,7 @@ import { DataTable } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { FilterBar, SelectFilter } from '../components/common/FilterBar';
 import { LoadingState } from '../components/common/LoadingState';
-import { StatCard } from '../components/common/StatCard';
+import { MetricStrip } from '../components/common/MetricStrip';
 import { PageHeader } from '../components/layout/PageHeader';
 import { ReportChartPanel } from '../components/reports/ReportChartPanel';
 import { env } from '../config/env';
@@ -392,36 +391,34 @@ export function ReportsPage() {
       {reportsLoading ? (
         <LoadingState variant="cards" />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Collection"
-          value={formatINR(rangeSummary.collectedInRange)}
-          subtext={`${rangeSummary.allocationsCount} settled allocation(s) in range`}
-          icon={IndianRupee}
-          tone="success"
+        <MetricStrip
+          items={[
+            {
+              label: 'Total Collection',
+              value: formatINR(rangeSummary.collectedInRange),
+              subtext: `${rangeSummary.allocationsCount} settled allocation(s) in range`,
+              tone: 'success',
+            },
+            {
+              label: 'Total Outstanding Fees',
+              value: formatINR(rangeSummary.totalPending),
+              subtext: `${pendingData.length} unpaid / partial month(s)`,
+              tone: 'danger',
+            },
+            {
+              label: 'Collection Efficiency',
+              value: `${rangeSummary.efficiency}%`,
+              subtext: 'Allocated vs. expected in range',
+              tone: 'ink',
+            },
+            {
+              label: `Students (${statusMonthFilter === 'all' ? 'Session' : formatMonthKey(statusMonthFilter)})`,
+              value: `${studentStatusBreakdown.paid} / ${studentStatusBreakdown.partial} / ${studentStatusBreakdown.unpaid}`,
+              subtext: 'Paid / Partially Paid / Unpaid',
+              tone: 'neutral',
+            },
+          ]}
         />
-        <StatCard
-          label="Total Outstanding Fees"
-          value={formatINR(rangeSummary.totalPending)}
-          subtext={`${pendingData.length} unpaid / partial month(s)`}
-          icon={AlertCircle}
-          tone="danger"
-        />
-        <StatCard
-          label="Collection Efficiency"
-          value={`${rangeSummary.efficiency}%`}
-          subtext="Allocated vs. expected in range"
-          icon={Percent}
-          tone="navy"
-        />
-        <StatCard
-          label={`Students (${statusMonthFilter === 'all' ? 'Session' : formatMonthKey(statusMonthFilter)})`}
-          value={`${studentStatusBreakdown.paid} / ${studentStatusBreakdown.partial} / ${studentStatusBreakdown.unpaid}`}
-          subtext="Paid / Partially Paid / Unpaid"
-          icon={Users}
-          tone="neutral"
-        />
-        </div>
       )}
 
       {/* Paid, Partially Paid & Unpaid Students Card */}
@@ -502,8 +499,16 @@ export function ReportsPage() {
                         <Cell key={entry.name} fill={entry.fill} />
                       ))}
                   </Pie>
-                  <Tooltip formatter={(val, name) => [`${val} student(s)`, name]} />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Tooltip
+                    content={
+                      <ChartTooltip valueFormatter={(val) => `${val} student(s)`} />
+                    }
+                  />
+                  <Legend
+                    iconType="circle"
+                    iconSize={7}
+                    wrapperStyle={{ fontSize: '11px', color: '#57534e' }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             )}
@@ -512,7 +517,7 @@ export function ReportsPage() {
       </Card>
 
       {/* 7-Report Selector Tabs */}
-      <div className="bg-white p-1.5 rounded-xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap gap-1">
+      <div className="bg-[#f3f3f0] p-1 rounded-xl border border-[#e6e5e0] flex flex-wrap gap-1">
         {REPORT_TABS.map((tab) => (
           <button
             key={tab.id}
@@ -520,8 +525,8 @@ export function ReportsPage() {
             onClick={() => setActiveReport(tab.id)}
             className={`px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-medium cursor-pointer transition-all ${
               activeReport === tab.id
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                ? 'bg-white text-[#111214] shadow-2xs ring-1 ring-[#e2e1dc]'
+                : 'text-stone-600 hover:text-[#111214]'
             }`}
           >
             {tab.label}

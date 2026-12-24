@@ -11,10 +11,12 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { useMemo } from 'react';
 import { NavLink } from 'react-router-dom';
 import { SIDEBAR_NAV_ITEMS } from '../../config/navigation';
 import { useCoachingData } from '../../hooks/useCoachingData';
 import { usePermissions } from '../../hooks/usePermissions';
+import { computePendingDues } from '../../utils/feeCalculator';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -35,8 +37,21 @@ const NAV_GROUPS = [
 ];
 
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
-  const { settings } = useCoachingData();
+  const { settings, students, batches, payments } = useCoachingData();
   const permissions = usePermissions();
+
+  const liveCounts = useMemo(() => {
+    const pendingDuesCount = computePendingDues(
+      students,
+      batches,
+      payments,
+      settings.monthlyDueDay,
+    ).length;
+    const needsVerificationCount = payments.filter(
+      (p) => p.status === 'needs_verification',
+    ).length;
+    return { pendingDuesCount, needsVerificationCount };
+  }, [students, batches, payments, settings.monthlyDueDay]);
 
   const visibleNavItems = SIDEBAR_NAV_ITEMS.filter(
     (item) => !item.permission || permissions[item.permission],
@@ -46,7 +61,14 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   const renderNavItem = (item, isMobileDrawer) => {
     const Icon = ICON_MAP[item.icon] || LayoutDashboard;
     const isPendingFees = item.path === '/pending-fees';
+    const isPayments = item.path === '/payments';
     const isAddPayment = item.path === '/add-payment';
+
+    const badgeCount = isPendingFees
+      ? liveCounts.pendingDuesCount
+      : isPayments
+        ? liveCounts.needsVerificationCount
+        : 0;
 
     return (
       <NavLink
@@ -55,53 +77,57 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
         onClick={isMobileDrawer ? onCloseMobile : undefined}
         title={collapsed && !isMobileDrawer ? item.label : undefined}
         className={({ isActive }) =>
-          `group relative flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all duration-150 ${
+          `group relative flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 ${
             collapsed && !isMobileDrawer ? 'justify-center px-2' : ''
           } ${
             isActive
-              ? 'bg-white/[0.09] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] ring-1 ring-white/10'
-              : 'text-slate-400 hover:bg-white/[0.045] hover:text-slate-100'
+              ? 'bg-white text-[#111214] shadow-[0_1px_2px_rgba(17,18,20,0.06)] ring-1 ring-[#e2e1dc]'
+              : 'text-stone-600 hover:bg-[#eaeae5]/70 hover:text-[#111214]'
           }`
         }
       >
         {({ isActive }) => (
           <>
-            {isActive && (!collapsed || isMobileDrawer) && (
-              <span
-                className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${
-                  isPendingFees
-                    ? 'bg-rose-400'
-                    : isAddPayment
-                      ? 'bg-emerald-400'
-                      : 'bg-indigo-400'
-                }`}
-              />
-            )}
             <div className="flex items-center gap-2.5 min-w-0">
               <Icon
-                className={`w-4 h-4 shrink-0 transition-colors ${
+                className={`w-[16px] h-[16px] shrink-0 transition-colors ${
                   isActive
                     ? isPendingFees
-                      ? 'text-rose-400'
+                      ? 'text-rose-600'
                       : isAddPayment
-                        ? 'text-emerald-400'
-                        : 'text-indigo-300'
-                    : 'text-slate-400 group-hover:text-slate-200'
+                        ? 'text-emerald-700'
+                        : 'text-[#111214]'
+                    : 'text-stone-500 group-hover:text-[#111214]'
                 }`}
               />
               {(!collapsed || isMobileDrawer) && <span className="truncate">{item.label}</span>}
             </div>
 
-            {(!collapsed || isMobileDrawer) && isAddPayment && (
-              <span
-                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
-                  isActive
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-emerald-500/10 text-emerald-400/90'
-                }`}
-              >
-                AI
-              </span>
+            {(!collapsed || isMobileDrawer) && (
+              <>
+                {isAddPayment && (
+                  <span
+                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
+                      isActive
+                        ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20'
+                        : 'bg-[#e9e8e3] text-stone-600'
+                    }`}
+                  >
+                    AI
+                  </span>
+                )}
+                {badgeCount > 0 && (
+                  <span
+                    className={`text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-md ${
+                      isPendingFees
+                        ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-600/15'
+                        : 'bg-amber-50 text-amber-800 ring-1 ring-amber-600/20'
+                    }`}
+                  >
+                    {badgeCount}
+                  </span>
+                )}
+              </>
             )}
           </>
         )}
@@ -110,19 +136,19 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
   };
 
   const renderSidebarBody = (isMobileDrawer = false) => (
-    <div className="flex flex-col h-full bg-[#0b1120] text-slate-200 border-r border-slate-800/80">
+    <div className="flex flex-col h-full bg-[#f3f3f0] text-[#111214] border-r border-[#e6e5e0]">
       {/* Brand / Logo */}
-      <div className="h-15 flex items-center justify-between px-4 border-b border-slate-800/80 shrink-0">
+      <div className="h-15 flex items-center justify-between px-3.5 border-b border-[#e6e5e0] shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-600 text-white flex items-center justify-center font-bold font-display text-xs shrink-0 shadow-[0_2px_8px_rgba(79,70,229,0.4)] ring-1 ring-white/15">
+          <div className="w-8 h-8 rounded-xl bg-[#111214] text-white flex items-center justify-center font-bold font-display text-xs shrink-0 shadow-xs">
             CF
           </div>
           {(!collapsed || isMobileDrawer) && (
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold font-display text-white truncate tracking-[-0.01em]">
+              <p className="text-[13px] font-semibold font-display text-[#111214] truncate tracking-[-0.015em]">
                 {settings.centreName || 'Coaching Fee Manager'}
               </p>
-              <p className="text-[11px] text-slate-400 truncate">Class 11th &amp; 12th</p>
+              <p className="text-[11px] text-stone-500 truncate">Class 11th &amp; 12th</p>
             </div>
           )}
         </div>
@@ -131,7 +157,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <button
             type="button"
             onClick={onCloseMobile}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
+            className="p-1.5 rounded-lg text-stone-500 hover:text-[#111214] hover:bg-stone-200/70 cursor-pointer transition-colors"
             aria-label="Close navigation menu"
           >
             <X className="w-4 h-4" />
@@ -140,7 +166,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer transition-colors"
+            className="hidden lg:flex p-1.5 rounded-lg text-stone-500 hover:text-[#111214] hover:bg-stone-200/70 cursor-pointer transition-colors"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
@@ -160,7 +186,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           return (
             <div key={group.id} className="space-y-1">
               {(!collapsed || isMobileDrawer) && (
-                <p className="px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.07em] text-stone-400">
                   {group.label}
                 </p>
               )}
@@ -172,19 +198,19 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
 
       {/* Bottom Session Card */}
       {(!collapsed || isMobileDrawer) && (
-        <div className="p-3 border-t border-slate-800/80 bg-slate-950/50">
-          <div className="rounded-lg bg-white/[0.04] border border-white/[0.06] px-3 py-2.5 flex items-center justify-between text-xs">
+        <div className="p-3 border-t border-[#e6e5e0]">
+          <div className="rounded-xl bg-white/80 border border-[#e2e1dc] px-3 py-2.5 flex items-center justify-between text-xs">
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+              <p className="text-[10px] uppercase tracking-[0.06em] text-stone-400 font-semibold">
                 Academic Session
               </p>
-              <p className="text-xs font-medium text-slate-200 mt-0.5 tabular-nums">
+              <p className="text-xs font-semibold text-[#111214] mt-0.5 tabular-nums">
                 {settings.academicSession || '2026-27'}
               </p>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 text-[11px] font-medium ring-1 ring-emerald-500/20 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Live
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-medium ring-1 ring-emerald-600/20 shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+              Active
             </span>
           </div>
         </div>
@@ -197,7 +223,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       {/* Desktop Left Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-200 ${
-          collapsed ? 'w-[72px]' : 'w-64'
+          collapsed ? 'w-[70px]' : 'w-64'
         }`}
       >
         <div className="sticky top-0 h-screen">{renderSidebarBody(false)}</div>
@@ -207,7 +233,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex animate-fade-in">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#0b0c0e]/45 backdrop-blur-[2px]"
             onClick={onCloseMobile}
           />
           <div className="relative w-72 max-w-[85vw] h-full z-10 shadow-2xl">

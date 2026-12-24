@@ -398,33 +398,33 @@ export function AddPaymentPage() {
 
       {/* Horizontal 5-Step Progress Indicator */}
       {!confirmedResult && (
-        <div className="bg-white rounded-xl border border-slate-200/85 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-x-auto">
+        <div className="bg-white rounded-2xl border border-[#e6e5e0] px-5 py-3.5 shadow-[0_1px_2px_rgba(17,18,20,0.025)] overflow-x-auto">
           <div className="flex items-center justify-between gap-2 min-w-[540px]">
             {[
-              { num: 1, label: 'Upload Screenshot', done: Boolean(imagePreview) },
-              { num: 2, label: 'Extract Details', done: hasAnalysis },
-              { num: 3, label: 'Match Student', done: Boolean(selectedStudentId) },
+              { num: '01', label: 'Upload Screenshot', done: Boolean(imagePreview) },
+              { num: '02', label: 'Extract Details', done: hasAnalysis },
+              { num: '03', label: 'Match Student', done: Boolean(selectedStudentId) },
               {
-                num: 4,
+                num: '04',
                 label: 'Allocate Dues',
                 done: Object.values(allocationsMap).some((v) => Number(v) > 0),
               },
-              { num: 5, label: 'Confirm Receipt', done: Boolean(confirmedResult) },
+              { num: '05', label: 'Confirm Receipt', done: Boolean(confirmedResult) },
             ].map((step, idx, arr) => (
               <div key={step.num} className="flex items-center gap-2 flex-1 last:flex-none">
                 <div className="flex items-center gap-2 shrink-0">
                   <span
-                    className={`w-6 h-6 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums transition-colors ${
+                    className={`w-6 h-6 rounded-lg font-mono text-[11px] font-semibold flex items-center justify-center tabular-nums transition-colors ${
                       step.done
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+                        ? 'bg-[#111214] text-white'
+                        : 'bg-[#f4f4f1] text-stone-500 border border-[#e2e1dc]'
                     }`}
                   >
                     {step.done ? '✓' : step.num}
                   </span>
                   <span
                     className={`text-xs font-medium whitespace-nowrap ${
-                      step.done ? 'text-slate-900' : 'text-slate-500'
+                      step.done ? 'text-[#111214]' : 'text-stone-500'
                     }`}
                   >
                     {step.label}
@@ -433,7 +433,7 @@ export function AddPaymentPage() {
                 {idx < arr.length - 1 && (
                   <div
                     className={`h-px flex-1 mx-2 ${
-                      step.done ? 'bg-emerald-300' : 'bg-slate-200'
+                      step.done ? 'bg-[#111214]' : 'bg-[#e6e5e0]'
                     }`}
                   />
                 )}

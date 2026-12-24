@@ -1,11 +1,8 @@
 import {
   AlertCircle,
-  CalendarCheck,
+  ArrowUpRight,
   GraduationCap,
-  IndianRupee,
   Plus,
-  UserCheck,
-  Users,
 } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
@@ -16,13 +13,12 @@ import { Badge } from '../components/common/Badge';
 import { Card, CardHeader } from '../components/common/Card';
 import { DataTable } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
-import { StatCard } from '../components/common/StatCard';
 import { RecentActivityWidget } from '../components/dashboard/RecentActivityWidget';
 import { PageHeader } from '../components/layout/PageHeader';
 import { useCoachingData } from '../hooks/useCoachingData';
 import { usePermissions } from '../hooks/usePermissions';
 import { reportService } from '../services/reportService';
-import { formatINR } from '../utils/currency';
+import { calculateRate, formatINR } from '../utils/currency';
 import { formatDate, formatMonthKey } from '../utils/date';
 import { computePendingDues, isSettledPayment } from '../utils/feeCalculator';
 
@@ -132,33 +128,33 @@ export function DashboardPage() {
   const recentPaymentsColumns = [
     {
       key: 'studentName',
-      header: 'Student Name',
-      render: (row) => <span className="font-semibold text-slate-900">{row.studentName}</span>,
+      header: 'Student',
+      render: (row) => <span className="font-semibold text-[#111214]">{row.studentName}</span>,
     },
     {
       key: 'classLevel',
       header: 'Class',
-      render: (row) => <Badge variant={row.classLevel} />,
+      render: (row) => <Badge variant={row.classLevel} showDot={false} />,
     },
     {
       key: 'batchName',
       header: 'Batch',
-      render: (row) => <span className="text-slate-600">{row.batchName}</span>,
+      render: (row) => <span className="text-stone-600">{row.batchName}</span>,
     },
     {
       key: 'amount',
       header: 'Amount',
       render: (row) => (
-        <span className="font-semibold text-emerald-700 tabular-nums">
+        <span className="font-semibold text-emerald-800 tabular-nums">
           {formatINR(row.amount)}
         </span>
       ),
     },
     {
       key: 'paidDate',
-      header: 'Payment Date',
+      header: 'Date',
       render: (row) => (
-        <span className="text-slate-500 tabular-nums whitespace-nowrap">
+        <span className="text-stone-500 tabular-nums whitespace-nowrap">
           {formatDate(row.paidDate)}
         </span>
       ),
@@ -173,24 +169,24 @@ export function DashboardPage() {
   const upcomingDuesColumns = [
     {
       key: 'studentName',
-      header: 'Student Name',
-      render: (row) => <span className="font-semibold text-slate-900">{row.studentName}</span>,
+      header: 'Student',
+      render: (row) => <span className="font-semibold text-[#111214]">{row.studentName}</span>,
     },
     {
       key: 'classLevel',
       header: 'Class',
-      render: (row) => <Badge variant={row.classLevel} />,
+      render: (row) => <Badge variant={row.classLevel} showDot={false} />,
     },
     {
       key: 'batchName',
       header: 'Batch',
-      render: (row) => <span className="text-slate-600">{row.batchName}</span>,
+      render: (row) => <span className="text-stone-600">{row.batchName}</span>,
     },
     {
       key: 'pending',
-      header: 'Pending Amount',
+      header: 'Pending',
       render: (row) => (
-        <span className="font-semibold text-rose-600 tabular-nums">{formatINR(row.pending)}</span>
+        <span className="font-semibold text-rose-700 tabular-nums">{formatINR(row.pending)}</span>
       ),
     },
     {
@@ -198,7 +194,7 @@ export function DashboardPage() {
       header: 'Due Month',
       render: (row) => (
         <div className="flex items-center gap-2">
-          <span className="text-slate-700 whitespace-nowrap font-medium">
+          <span className="text-stone-700 whitespace-nowrap font-medium">
             {formatMonthKey(row.monthKey)}
           </span>
           <Badge variant={row.status} />
@@ -207,77 +203,163 @@ export function DashboardPage() {
     },
   ];
 
+  const totalBilledPool = kpis.totalFeesCollected + kpis.totalPendingFees;
+  const collectedShare = calculateRate(kpis.totalFeesCollected, totalBilledPool);
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dashboard"
-        description={`${settings.centreName} · Live fee & batch metrics calculated from academic session ${settings.academicSession}.`}
+        title="Overview"
+        description={`${settings.centreName} · Session ${settings.academicSession} live fee ledger & batch summary.`}
         actions={
-          <Link
-            to="/add-payment"
-            className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-[0_1px_2px_rgba(5,150,105,0.25)] transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            Add Payment
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/pending-fees"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-[13px] font-medium bg-white text-[#111214] border border-[#e2e1dc] hover:border-[#cfcec7] transition-all"
+            >
+              Pending Dues
+            </Link>
+            <Link
+              to="/add-payment"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg text-[13px] font-medium bg-[#111214] text-white hover:bg-[#24262b] shadow-xs transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              Add Payment
+            </Link>
+          </div>
         }
       />
 
-      {/* Top KPI StatCards */}
-      <section aria-label="Key statistics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <StatCard
-          label="Total Students"
-          value={kpis.totalStudents}
-          subtext="Class 11th & 12th enrolled"
-          icon={Users}
-          tone="navy"
-          onClick={() => navigate('/students')}
-        />
-        <StatCard
-          label="Active Students"
-          value={kpis.activeStudents}
-          subtext={`${kpis.totalStudents - kpis.activeStudents} inactive / transferred`}
-          icon={UserCheck}
-          tone="neutral"
-          onClick={() => navigate('/students')}
-        />
+      {/* Asymmetric Mercury-Grade Hero Financial Band */}
+      <section aria-label="Key statistics" className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {canViewPayments && (
-          <>
-            <StatCard
-              label="Total Fees Collected"
-              value={formatINR(kpis.totalFeesCollected)}
-              subtext="Apr–Dec 2026 settled"
-              icon={IndianRupee}
-              tone="success"
-              onClick={() => navigate('/payments')}
-            />
-            <StatCard
-              label="Pending Fees"
-              value={formatINR(kpis.totalPendingFees)}
-              subtext={`${kpis.pendingDuesCount} unpaid monthly dues`}
-              icon={AlertCircle}
-              tone="danger"
-              onClick={() => navigate('/pending-fees')}
-            />
-            <StatCard
-              label="Today's Collection"
-              value={formatINR(kpis.todaysCollection)}
-              subtext={`${kpis.todaysCount} receipt${kpis.todaysCount === 1 ? '' : 's'} on ${formatDate(TODAY_ISO)}`}
-              icon={CalendarCheck}
-              tone="success"
-              onClick={() => navigate('/payments')}
-            />
-          </>
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-[#e6e5e0] p-6 shadow-[0_1px_2px_rgba(17,18,20,0.025)] flex flex-col justify-between gap-6">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-medium uppercase tracking-[0.07em] text-stone-500">
+                  Total Fees Collected
+                </span>
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20 tabular-nums">
+                  {collectedShare}% collected
+                </span>
+              </div>
+
+              <p className="mt-2.5 text-3xl sm:text-[34px] font-bold font-display text-[#111214] tracking-[-0.035em] tabular-nums">
+                {formatINR(kpis.totalFeesCollected)}
+              </p>
+              <p className="text-xs text-stone-500 mt-1">
+                Apr–Dec 2026 settled receipts · {kpis.pendingDuesCount} open dues remaining
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <div className="h-2 w-full rounded-full bg-rose-100 overflow-hidden flex">
+                <div
+                  className="h-full bg-emerald-700 transition-all duration-300"
+                  style={{ width: `${collectedShare}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-stone-500 tabular-nums">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-700" />
+                  Collected: <strong className="text-[#111214]">{formatINR(kpis.totalFeesCollected)}</strong>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  Pending: <strong className="text-rose-700">{formatINR(kpis.totalPendingFees)}</strong>
+                </span>
+              </div>
+            </div>
+          </div>
         )}
+
+        {/* Right 2x2 Architectural Hairline Metric Grid */}
+        <div
+          className={`${
+            canViewPayments ? 'lg:col-span-7' : 'lg:col-span-12'
+          } bg-white rounded-2xl border border-[#e6e5e0] shadow-[0_1px_2px_rgba(17,18,20,0.025)] overflow-hidden grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0`}
+        >
+          {[
+            {
+              label: 'Total Students',
+              value: kpis.totalStudents,
+              subtext: 'Class 11th & 12th enrolled',
+              dot: 'bg-[#111214]',
+              valueClass: 'text-[#111214]',
+              to: '/students',
+              border: 'sm:border-r sm:border-b border-[#ecebe6]',
+            },
+            {
+              label: 'Active Students',
+              value: kpis.activeStudents,
+              subtext: `${kpis.totalStudents - kpis.activeStudents} inactive / transferred`,
+              dot: 'bg-stone-400',
+              valueClass: 'text-[#111214]',
+              to: '/students',
+              border: 'sm:border-b border-[#ecebe6]',
+            },
+            ...(canViewPayments
+              ? [
+                  {
+                    label: 'Pending Fees',
+                    value: formatINR(kpis.totalPendingFees),
+                    subtext: `${kpis.pendingDuesCount} unpaid monthly dues`,
+                    dot: 'bg-rose-600',
+                    valueClass: 'text-rose-700',
+                    to: '/pending-fees',
+                    border: 'sm:border-r border-[#ecebe6]',
+                  },
+                  {
+                    label: "Today's Collection",
+                    value: formatINR(kpis.todaysCollection),
+                    subtext: `${kpis.todaysCount} receipt${kpis.todaysCount === 1 ? '' : 's'} on ${formatDate(TODAY_ISO)}`,
+                    dot: 'bg-emerald-600',
+                    valueClass: 'text-emerald-800',
+                    to: '/payments',
+                    border: '',
+                  },
+                ]
+              : []),
+          ].map((cell) => (
+            <button
+              key={cell.label}
+              type="button"
+              onClick={() => navigate(cell.to)}
+              className={`group text-left p-5 hover:bg-[#fafaf8] transition-colors cursor-pointer flex flex-col justify-between ${cell.border}`}
+            >
+              <div className="flex items-center justify-between gap-2 w-full">
+                <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.06em] text-stone-500">
+                  <span className={`w-1.5 h-1.5 rounded-full ${cell.dot}`} />
+                  {cell.label}
+                </span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-stone-300 group-hover:text-[#111214] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+              </div>
+
+              <div className="mt-3">
+                <p
+                  className={`text-2xl font-bold font-display tracking-[-0.03em] tabular-nums ${cell.valueClass}`}
+                >
+                  {cell.value}
+                </p>
+                <p className="text-xs text-stone-500 mt-1">{cell.subtext}</p>
+              </div>
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* Charts Row 1 */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {canViewPayments && (
           <Card className="lg:col-span-2">
             <CardHeader
               title="Monthly Fee Collection"
               subtitle="Settled fee inflows across Apr–Dec 2026"
+              action={
+                <span className="text-xs font-mono font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-md ring-1 ring-emerald-600/20 tabular-nums">
+                  {formatINR(kpis.totalFeesCollected)}
+                </span>
+              }
             />
             <MonthlyCollectionChart data={monthlySeries} />
           </Card>
@@ -285,7 +367,7 @@ export function DashboardPage() {
 
         <Card className={canViewPayments ? '' : 'lg:col-span-3'}>
           <CardHeader
-            title="Batch-Wise Student Distribution"
+            title="Batch Distribution"
             subtitle={`${kpis.activeStudents} active students across ${batches.length} batches`}
           />
           <BatchDistributionChart data={batchDistribution} />
@@ -298,8 +380,8 @@ export function DashboardPage() {
           <section>
             <Card>
               <CardHeader
-                title="Monthly Collection Comparison"
-                subtitle="Expected vs. Collected vs. Pending fees per month"
+                title="Monthly Expected vs. Collected"
+                subtitle="Expected billing vs. settled collections vs. pending dues per month"
               />
               <MonthlyComparisonChart data={monthlySeries} />
             </Card>
@@ -310,14 +392,16 @@ export function DashboardPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between px-0.5">
                 <div>
-                  <h2 className="text-[15px] font-semibold text-slate-900">Recent Payments</h2>
-                  <p className="text-xs text-slate-500">Latest student fee transactions</p>
+                  <h2 className="text-[15px] font-semibold font-display text-[#111214]">
+                    Recent Payments
+                  </h2>
+                  <p className="text-xs text-stone-500">Latest student fee transactions</p>
                 </div>
                 <Link
                   to="/payments"
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors"
+                  className="text-xs font-medium text-[#111214] hover:underline transition-colors"
                 >
-                  View all →
+                  View ledger →
                 </Link>
               </div>
               <DataTable
@@ -329,18 +413,18 @@ export function DashboardPage() {
                   <EmptyState
                     icon={GraduationCap}
                     title="No matching recent payments"
-                    description="Try clearing the search bar in the header."
+                    description="Try clearing the filter in the top bar."
                   />
                 }
                 mobileCardRender={(row) => (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">{row.studentName}</span>
-                      <span className="font-semibold text-emerald-700 tabular-nums">
+                      <span className="font-semibold text-[#111214]">{row.studentName}</span>
+                      <span className="font-semibold text-emerald-800 tabular-nums">
                         {formatINR(row.amount)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-stone-500">
                       <span>
                         {row.classLevel} · {row.batchName}
                       </span>
@@ -357,14 +441,16 @@ export function DashboardPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between px-0.5">
                 <div>
-                  <h2 className="text-[15px] font-semibold text-slate-900">Upcoming Dues</h2>
-                  <p className="text-xs text-slate-500">Pending &amp; overdue student installments</p>
+                  <h2 className="text-[15px] font-semibold font-display text-[#111214]">
+                    Upcoming Dues
+                  </h2>
+                  <p className="text-xs text-stone-500">Pending &amp; overdue student installments</p>
                 </div>
                 <Link
                   to="/pending-fees"
-                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors"
+                  className="text-xs font-medium text-rose-700 hover:underline transition-colors"
                 >
-                  View all →
+                  View dues →
                 </Link>
               </div>
               <DataTable
@@ -382,12 +468,12 @@ export function DashboardPage() {
                 mobileCardRender={(row) => (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">{row.studentName}</span>
-                      <span className="font-semibold text-rose-600 tabular-nums">
+                      <span className="font-semibold text-[#111214]">{row.studentName}</span>
+                      <span className="font-semibold text-rose-700 tabular-nums">
                         {formatINR(row.pending)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="flex items-center justify-between text-xs text-stone-500">
                       <span>
                         {row.classLevel} · {row.batchName}
                       </span>
@@ -404,7 +490,7 @@ export function DashboardPage() {
         </>
       )}
 
-      {/* Recent Activity Section */}
+      {/* Recent Activity Timeline */}
       <section>
         <RecentActivityWidget activities={activities || []} />
       </section>

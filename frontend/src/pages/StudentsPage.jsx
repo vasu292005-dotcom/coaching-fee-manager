@@ -1,4 +1,4 @@
-import { AlertCircle, Edit2, Eye, GraduationCap, IndianRupee, Plus, UserCheck, Users } from 'lucide-react';
+import { Edit2, Eye, GraduationCap, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { Badge } from '../components/common/Badge';
@@ -6,8 +6,8 @@ import { Button } from '../components/common/Button';
 import { DataTable } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
 import { FilterBar, SelectFilter } from '../components/common/FilterBar';
+import { MetricStrip } from '../components/common/MetricStrip';
 import { SearchBar } from '../components/common/SearchBar';
-import { StatCard } from '../components/common/StatCard';
 import { PageHeader } from '../components/layout/PageHeader';
 import { StudentDetailDrawer } from '../components/students/StudentDetailDrawer';
 import { StudentFormModal } from '../components/students/StudentFormModal';
@@ -107,48 +107,52 @@ export function StudentsPage() {
 
   const columns = [
     {
-      key: 'rollNo',
-      header: 'Student ID',
-      render: (row) => (
-        <span className="font-mono text-xs font-semibold text-slate-800 whitespace-nowrap">
-          {row.rollNo}
-        </span>
-      ),
-    },
-    {
       key: 'name',
-      header: 'Full Name',
-      render: (row) => (
-        <div>
-          <p className="font-semibold text-slate-900 whitespace-nowrap">{row.name}</p>
-          <p className="text-xs text-slate-500 whitespace-nowrap">
-            Joined {formatDate(row.joinedDate)}
-          </p>
-        </div>
-      ),
+      header: 'Student',
+      render: (row) => {
+        const initials = String(row.name || 'S')
+          .split(' ')
+          .map((p) => p[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase();
+        return (
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[#f3f3f0] border border-[#e2e1dc] text-[#111214] text-[11px] font-semibold font-display flex items-center justify-center shrink-0">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <p className="font-semibold text-[#111214] whitespace-nowrap">{row.name}</p>
+              <p className="text-[11px] font-mono text-stone-500 whitespace-nowrap">
+                {row.rollNo} · Joined {formatDate(row.joinedDate)}
+              </p>
+            </div>
+          </div>
+        );
+      },
     },
     {
       key: 'classLevel',
       header: 'Class',
-      render: (row) => <Badge variant={row.classLevel} />,
+      render: (row) => <Badge variant={row.classLevel} showDot={false} />,
     },
     {
       key: 'batchName',
-      header: 'Batch & Class Days',
+      header: 'Batch & Days',
       render: (row) => (
         <div>
-          <p className="text-sm font-medium text-slate-800 whitespace-nowrap">{row.batchName}</p>
-          <p className="text-xs text-slate-500 whitespace-nowrap">{row.classDays}</p>
+          <p className="text-[13px] font-medium text-[#111214] whitespace-nowrap">{row.batchName}</p>
+          <p className="text-xs text-stone-500 whitespace-nowrap">{row.classDays}</p>
         </div>
       ),
     },
     {
       key: 'guardian',
-      header: 'Parent & Phone',
+      header: 'Parent Contact',
       render: (row) => (
         <div>
-          <p className="text-sm text-slate-800 whitespace-nowrap">{row.guardianName}</p>
-          <p className="text-xs text-slate-500 tabular-nums whitespace-nowrap">
+          <p className="text-[13px] text-[#111214] whitespace-nowrap">{row.guardianName}</p>
+          <p className="text-xs text-stone-500 tabular-nums whitespace-nowrap">
             {row.guardianPhone}
           </p>
         </div>
@@ -160,38 +164,46 @@ export function StudentsPage() {
             key: 'monthlyFee',
             header: 'Fee Plan',
             render: (row) => (
-              <div className="space-y-0.5 whitespace-nowrap">
-                <p className="font-medium text-slate-900 tabular-nums">
+              <div className="space-y-1 whitespace-nowrap">
+                <p className="font-semibold text-[#111214] tabular-nums">
                   {formatINR(row.netMonthlyFee)}
-                  <span className="text-xs text-slate-500">
+                  <span className="text-xs font-normal text-stone-500">
                     {getFeePatternMeta(row.feePattern).shortSuffix}
                   </span>
                 </p>
-                <Badge variant={row.feePattern || 'monthly'} />
+                <Badge variant={row.feePattern || 'monthly'} showDot={false} />
               </div>
             ),
           },
           {
             key: 'totalPaid',
-            header: 'Total Paid',
-            render: (row) => (
-              <span className="font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
-                {formatINR(row.feeSummary.totalPaid)}
-              </span>
-            ),
-          },
-          {
-            key: 'pending',
-            header: 'Pending Fees',
-            render: (row) => (
-              <span
-                className={`font-semibold tabular-nums whitespace-nowrap ${
-                  row.feeSummary.totalPending > 0 ? 'text-rose-600' : 'text-emerald-700'
-                }`}
-              >
-                {formatINR(row.feeSummary.totalPending)}
-              </span>
-            ),
+            header: 'Paid / Balance',
+            render: (row) => {
+              const total = row.feeSummary.totalExpected || 0;
+              const pct = total > 0 ? Math.min(100, Math.round((row.feeSummary.totalPaid / total) * 100)) : 0;
+              return (
+                <div className="min-w-[130px] space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <span className="font-semibold text-emerald-800">
+                      {formatINR(row.feeSummary.totalPaid)}
+                    </span>
+                    <span
+                      className={`font-semibold ${
+                        row.feeSummary.totalPending > 0 ? 'text-rose-700' : 'text-stone-400'
+                      }`}
+                    >
+                      {row.feeSummary.totalPending > 0 ? `−${formatINR(row.feeSummary.totalPending)}` : 'Cleared'}
+                    </span>
+                  </div>
+                  <div className="h-1 w-full rounded-full bg-[#ecebe6] overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-700 rounded-full"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            },
           },
         ]
       : []),
@@ -202,24 +214,24 @@ export function StudentsPage() {
     },
     {
       key: 'actions',
-      header: 'Actions',
+      header: '',
       render: (row) => (
         <div
-          className="flex items-center gap-1.5"
+          className="flex items-center justify-end gap-1"
           onClick={(e) => e.stopPropagation()}
         >
           <Button
-            size="sm"
+            size="xs"
             variant="secondary"
             onClick={() => setSelectedStudentId(row.id)}
             title="View student details"
           >
             <Eye className="w-3.5 h-3.5" />
-            View
+            Details
           </Button>
           {canManageStudents && (
             <Button
-              size="sm"
+              size="xs"
               variant="ghost"
               onClick={() => {
                 setEditingStudent(row);
@@ -228,7 +240,6 @@ export function StudentsPage() {
               title="Edit student"
             >
               <Edit2 className="w-3.5 h-3.5" />
-              Edit
             </Button>
           )}
         </div>
@@ -256,55 +267,68 @@ export function StudentsPage() {
         }
       />
 
-      {/* Top Student Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Students"
-          value={summaryStats.total}
-          subtext="Class 11th & 12th records"
-          icon={Users}
-          tone="navy"
-        />
-        <StatCard
-          label="Active Students"
-          value={summaryStats.active}
-          subtext={`${summaryStats.total - summaryStats.active} inactive`}
-          icon={UserCheck}
-          tone="neutral"
-        />
-        <StatCard
-          label="Total Fees Paid"
-          value={formatINR(summaryStats.totalPaid)}
-          subtext="Verified across all students"
-          icon={IndianRupee}
-          tone="success"
-        />
-        <StatCard
-          label="Total Pending Fees"
-          value={formatINR(summaryStats.totalPending)}
-          subtext="Open unpaid balances"
-          icon={AlertCircle}
-          tone="danger"
-        />
-      </div>
+      {/* Unified Hairline Metric Strip */}
+      <MetricStrip
+        items={[
+          {
+            label: 'Total Students',
+            value: summaryStats.total,
+            subtext: 'Class 11th & 12th directory',
+            tone: 'ink',
+          },
+          {
+            label: 'Active Students',
+            value: summaryStats.active,
+            subtext: `${summaryStats.total - summaryStats.active} inactive`,
+            tone: 'neutral',
+          },
+          ...(canViewPayments
+            ? [
+                {
+                  label: 'Total Fees Paid',
+                  value: formatINR(summaryStats.totalPaid),
+                  subtext: 'Settled across enrolled plans',
+                  tone: 'success',
+                },
+                {
+                  label: 'Total Pending Fees',
+                  value: formatINR(summaryStats.totalPending),
+                  subtext: 'Open unpaid balances',
+                  tone: 'danger',
+                },
+              ]
+            : []),
+        ]}
+      />
 
-      {/* Search & Filters */}
+      {/* Segmented Class Pills + Search & Filters */}
       <FilterBar>
+        <div className="inline-flex p-1 rounded-xl bg-[#f3f3f0] border border-[#e6e5e0] shrink-0">
+          {[
+            { value: 'all', label: 'All' },
+            { value: '11th', label: 'Class 11th' },
+            { value: '12th', label: 'Class 12th' },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => setClassFilter(opt.value)}
+              className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition-all ${
+                classFilter === opt.value
+                  ? 'bg-white text-[#111214] shadow-2xs ring-1 ring-[#e2e1dc]'
+                  : 'text-stone-600 hover:text-[#111214]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
         <SearchBar
           value={search}
           onChange={setSearch}
           placeholder="Search by student name or ID..."
-          className="flex-1 min-w-[220px]"
-        />
-        <SelectFilter
-          label="Filter by Class"
-          value={classFilter}
-          onChange={setClassFilter}
-          options={[
-            { value: 'all', label: 'All Classes (11th & 12th)' },
-            { value: '11th', label: 'Class 11th' },
-            { value: '12th', label: 'Class 12th' },
-          ]}
+          className="flex-1 min-w-[200px]"
         />
         <SelectFilter
           label="Filter by Batch"
