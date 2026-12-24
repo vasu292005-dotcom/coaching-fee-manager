@@ -16,14 +16,14 @@ export function SearchBar({
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className={`w-full h-9 pl-9 pr-8 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 ${inputClassName}`}
+        className={`w-full h-9 pl-9 pr-8 text-[13px] bg-white border border-slate-200/90 rounded-lg text-slate-900 placeholder:text-slate-400 shadow-[0_1px_2px_rgba(15,23,42,0.02)] transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500 ${inputClassName}`}
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange?.('')}
           aria-label="Clear search"
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+          className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
         >
           <X className="w-3.5 h-3.5" />
         </button>

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 ClassLevel = Literal["11th", "12th"]
 StudentStatus = Literal["active", "inactive"]
+FeePattern = Literal["monthly", "quarterly", "half_yearly", "annual"]
 PaymentStatus = Literal["recorded", "needs_verification", "reconciled", "reversed"]
 ConfirmablePaymentStatus = Literal["recorded", "needs_verification"]
 PaymentMethod = Literal["UPI", "Cash", "Bank Transfer"]
@@ -36,7 +37,8 @@ class StudentCreate(BaseModel):
     class_days: str = Field(..., min_length=3, max_length=120)
     parent_name: str = Field(..., min_length=2, max_length=120)
     parent_phone: str = Field(..., min_length=10, max_length=20)
-    monthly_fee: int = Field(..., gt=0, le=100000)
+    monthly_fee: int = Field(..., gt=0, le=500000)
+    fee_pattern: FeePattern = "monthly"
     joining_date: date
     status: StudentStatus = "active"
 
@@ -62,6 +64,7 @@ class StudentResponse(BaseModel):
     parent_name: str
     parent_phone: str
     monthly_fee: int
+    fee_pattern: FeePattern = "monthly"
     joining_date: date
     status: StudentStatus
     total_paid: int
@@ -81,7 +84,8 @@ class StudentUpdate(BaseModel):
     class_days: Optional[str] = Field(default=None, min_length=3, max_length=120)
     parent_name: Optional[str] = Field(default=None, min_length=2, max_length=120)
     parent_phone: Optional[str] = Field(default=None, min_length=10, max_length=20)
-    monthly_fee: Optional[int] = Field(default=None, gt=0, le=100000)
+    monthly_fee: Optional[int] = Field(default=None, gt=0, le=500000)
+    fee_pattern: Optional[FeePattern] = None
     joining_date: Optional[date] = None
     status: Optional[StudentStatus] = None
 
@@ -105,7 +109,8 @@ class BatchCreate(BaseModel):
     days_of_classes: list[str] = Field(default_factory=list)
     start_time: str = Field(default="16:00", pattern=r"^\d{2}:\d{2}$")
     end_time: str = Field(default="18:00", pattern=r"^\d{2}:\d{2}$")
-    monthly_fee: int = Field(..., gt=0, le=100000)
+    monthly_fee: int = Field(..., gt=0, le=500000)
+    fee_pattern: FeePattern = "monthly"
     capacity: int = Field(default=30, gt=0, le=500)
     room: str = Field(default="Hall A (201)", max_length=80)
 
@@ -119,7 +124,8 @@ class BatchUpdate(BaseModel):
     days_of_classes: Optional[list[str]] = None
     start_time: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     end_time: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
-    monthly_fee: Optional[int] = Field(default=None, gt=0, le=100000)
+    monthly_fee: Optional[int] = Field(default=None, gt=0, le=500000)
+    fee_pattern: Optional[FeePattern] = None
     capacity: Optional[int] = Field(default=None, gt=0, le=500)
     room: Optional[str] = Field(default=None, max_length=80)
     status: Optional[StudentStatus] = None
@@ -136,6 +142,7 @@ class BatchResponse(BaseModel):
     start_time: str = "16:00"
     end_time: str = "18:00"
     monthly_fee: int
+    fee_pattern: FeePattern = "monthly"
     capacity: int = 30
     room: str = "Hall A (201)"
     status: StudentStatus = "active"
@@ -268,6 +275,7 @@ class FeeObligationItem(BaseModel):
 class StudentObligationsResponse(BaseModel):
     student_id: str
     monthly_fee: int
+    fee_pattern: FeePattern = "monthly"
     joining_date: date
     suggested_fee_month: str
     total_due: int
@@ -364,44 +372,9 @@ class UserProfileResponse(BaseModel):
     id: str
     email: Optional[str] = None
     full_name: str
-    role: Literal["admin", "teacher"]
-    is_active: bool
-    can_record_payments: bool
-    can_view_payments: bool
-
-
-class TeacherInviteRequest(BaseModel):
-    email: str = Field(..., min_length=5, max_length=160)
-    full_name: str = Field(..., min_length=2, max_length=120)
-    can_record_payments: bool = False
-    can_view_payments: bool = False
-
-    @field_validator("email")
-    @classmethod
-    def validate_email(cls, value: str) -> str:
-        cleaned = value.strip().lower()
-        if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
-            raise ValueError("Enter a valid teacher email address.")
-        return cleaned
-
-
-class TeacherUpdateRequest(BaseModel):
-    is_active: Optional[bool] = None
-    can_record_payments: Optional[bool] = None
-    can_view_payments: Optional[bool] = None
-
-
-class TeacherAccountResponse(BaseModel):
-    id: str
-    email: str
-    full_name: str
     role: Literal["teacher"] = "teacher"
-    is_active: bool
-    can_record_payments: bool
-    can_view_payments: bool
-    invite_status: Literal["invited", "accepted"] = "accepted"
+    is_active: bool = True
 
 
-class TeacherListResponse(BaseModel):
-    total: int
-    items: list[TeacherAccountResponse]
+class ProfileUpdateRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=120)

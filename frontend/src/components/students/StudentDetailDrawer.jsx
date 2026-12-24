@@ -4,6 +4,7 @@ import { formatDate, formatMonthKey } from '../../utils/date';
 import {
   ACTIVE_SESSION_MONTHS,
   computeStudentFeeSummary,
+  getFeePatternMeta,
   getStudentMonthFeeStatus,
   getStudentNetFee,
 } from '../../utils/feeCalculator';
@@ -26,7 +27,7 @@ export function StudentDetailDrawer({
   const summary = computeStudentFeeSummary(student, payments, dueDay);
   const studentPayments = payments
     .filter((p) => p.studentId === student.id)
-    .sort((a, b) => b.paidDate.localeCompare(a.paidDate));
+    .sort((a, b) => String(b.paidDate || '').localeCompare(String(a.paidDate || '')));
 
   return (
     <Drawer
@@ -38,8 +39,9 @@ export function StudentDetailDrawer({
       <div className="space-y-6">
         {/* Top Status & Edit */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={student.classLevel} />
+            <Badge variant={student.feePattern || 'monthly'} />
             <Badge variant={student.status} />
           </div>
           {canManage && (
@@ -51,13 +53,15 @@ export function StudentDetailDrawer({
         </div>
 
         {/* Complete Student Information */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs">
           <div>
-            <p className="text-slate-500">Student ID</p>
-            <p className="font-semibold text-slate-900 tabular-nums mt-0.5">{student.rollNo}</p>
+            <p className="text-[11px] font-medium text-slate-500">Student ID</p>
+            <p className="font-mono font-semibold text-slate-900 tabular-nums mt-0.5">
+              {student.rollNo}
+            </p>
           </div>
           <div>
-            <p className="text-slate-500">Batch &amp; Class</p>
+            <p className="text-[11px] font-medium text-slate-500">Batch &amp; Class</p>
             <p className="font-semibold text-slate-900 mt-0.5">
               {batch?.name || 'Unassigned'} ({student.classLevel})
             </p>
@@ -65,7 +69,7 @@ export function StudentDetailDrawer({
           <div className="flex items-start gap-2">
             <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-slate-500">Class Days</p>
+              <p className="text-[11px] font-medium text-slate-500">Class Days</p>
               <p className="font-medium text-slate-900 mt-0.5">
                 {student.classDays || 'Mon, Wed, Fri'}
               </p>
@@ -74,7 +78,7 @@ export function StudentDetailDrawer({
           <div className="flex items-start gap-2">
             <Calendar className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-slate-500">Joining Date</p>
+              <p className="text-[11px] font-medium text-slate-500">Joining Date</p>
               <p className="font-medium text-slate-900 tabular-nums mt-0.5">
                 {formatDate(student.joinedDate)}
               </p>
@@ -83,14 +87,14 @@ export function StudentDetailDrawer({
           <div className="flex items-start gap-2">
             <User className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-slate-500">Parent Name</p>
+              <p className="text-[11px] font-medium text-slate-500">Parent Name</p>
               <p className="font-medium text-slate-900 mt-0.5">{student.guardianName}</p>
             </div>
           </div>
           <div className="flex items-start gap-2">
             <Phone className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <div>
-              <p className="text-slate-500">Parent Phone</p>
+              <p className="text-[11px] font-medium text-slate-500">Parent Phone</p>
               <p className="font-medium text-slate-900 tabular-nums mt-0.5">
                 {student.guardianPhone}
               </p>
@@ -102,45 +106,50 @@ export function StudentDetailDrawer({
           <>
             {/* Fee Summary Cards */}
             <div className="grid grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
-                <p className="text-[11px] font-medium text-slate-500">Monthly Fee</p>
-                <p className="text-base font-bold text-slate-900 tabular-nums mt-1">
+              <div className="p-3.5 rounded-xl border border-slate-200/90 bg-white shadow-2xs">
+                <p className="text-[11px] font-medium text-slate-500">
+                  {getFeePatternMeta(student.feePattern).label} Fee
+                </p>
+                <p className="text-base font-bold font-display text-slate-900 tabular-nums mt-1">
                   {formatINR(getStudentNetFee(student))}
+                  <span className="text-xs font-normal text-slate-500">
+                    {getFeePatternMeta(student.feePattern).shortSuffix}
+                  </span>
                 </p>
               </div>
-              <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50">
-                <p className="text-[11px] font-medium text-emerald-700">Total Fees Paid</p>
-                <p className="text-base font-bold text-emerald-700 tabular-nums mt-1">
+              <div className="p-3.5 rounded-xl border border-emerald-200/90 bg-emerald-50/70">
+                <p className="text-[11px] font-medium text-emerald-700">Total Paid</p>
+                <p className="text-base font-bold font-display text-emerald-700 tabular-nums mt-1">
                   {formatINR(summary.totalPaid)}
                 </p>
               </div>
-              <div className="p-3.5 rounded-xl border border-red-200 bg-red-50">
-                <p className="text-[11px] font-medium text-red-700">Pending Fees</p>
-                <p className="text-base font-bold text-red-700 tabular-nums mt-1">
+              <div className="p-3.5 rounded-xl border border-rose-200/90 bg-rose-50/70">
+                <p className="text-[11px] font-medium text-rose-700">Pending Fees</p>
+                <p className="text-base font-bold font-display text-rose-700 tabular-nums mt-1">
                   {formatINR(summary.totalPending)}
                 </p>
               </div>
             </div>
 
-            {/* Monthly Fee Breakdown */}
+            {/* Billing Cycle Fee Breakdown */}
             <div>
               <h3 className="text-sm font-semibold text-slate-900 mb-2.5">
-                Monthly Fee Status (Apr–Dec 2026)
+                {getFeePatternMeta(student.feePattern).label} Fee Schedule (Apr–Dec 2026)
               </h3>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {ACTIVE_SESSION_MONTHS.map((mKey) => {
                   const info = getStudentMonthFeeStatus(student, mKey, payments, dueDay);
                   if (info.status === 'not_applicable') return null;
                   return (
                     <div
                       key={mKey}
-                      className="p-2.5 rounded-lg border border-slate-200 bg-white flex flex-col gap-1"
+                      className="p-2.5 rounded-xl border border-slate-200/85 bg-white flex flex-col gap-1.5"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-semibold text-slate-800">
                           {formatMonthKey(mKey).replace(' 2026', '')}
                         </span>
-                        <Badge variant={info.status} />
+                        <Badge variant={info.status} showDot={false} />
                       </div>
                       <p className="text-[11px] text-slate-500 tabular-nums">
                         {formatINR(info.paid)} / {formatINR(info.expected)}
@@ -157,21 +166,24 @@ export function StudentDetailDrawer({
                 Individual Payment History ({studentPayments.length})
               </h3>
               {studentPayments.length === 0 ? (
-                <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500 text-center">
+                <div className="p-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 text-xs text-slate-500 text-center">
                   No payment records found for this student.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <div className="divide-y divide-slate-100 border border-slate-200/85 rounded-xl overflow-hidden bg-white">
                   {studentPayments.map((pay) => (
-                    <div key={pay.id} className="p-3 flex items-center justify-between gap-3 text-xs">
-                      <div>
-                        <div className="flex items-center gap-2">
+                    <div
+                      key={pay.id}
+                      className="p-3.5 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-semibold text-slate-900">
                             {formatMonthKey(pay.monthKey)} · {pay.mode}
                           </p>
                           <Badge variant={pay.status} />
                         </div>
-                        <p className="text-slate-500 tabular-nums mt-0.5">
+                        <p className="text-slate-500 tabular-nums mt-0.5 truncate">
                           {pay.receiptNo} · {formatDate(pay.paidDate)}
                           {pay.utr ? ` · UTR ${pay.utr}` : ''}
                         </p>

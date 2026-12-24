@@ -50,7 +50,7 @@ export function ReportsPage() {
   const [reportsLoading, setReportsLoading] = useState(false);
 
   useEffect(() => {
-    if (user?.role !== 'admin') return undefined;
+    if (!user?.id) return undefined;
     if (!apiConnected && !accessToken && env.useMockData) return undefined;
 
     let cancelled = false;
@@ -78,7 +78,7 @@ export function ReportsPage() {
     return () => {
       cancelled = true;
     };
-  }, [user?.role, apiConnected, accessToken, startDate, endDate, classFilter]);
+  }, [user?.id, apiConnected, accessToken, startDate, endDate, classFilter]);
 
   const queryOpts = useMemo(
     () => ({
@@ -238,7 +238,7 @@ export function ReportsPage() {
 
   const tableConfigs = {
     daily: {
-      rowKey: 'date',
+      rowKey: (r) => r.date,
       data: dailyData,
       columns: [
         { key: 'label', header: 'Date' },
@@ -249,7 +249,7 @@ export function ReportsPage() {
       ],
     },
     weekly: {
-      rowKey: 'weekStart',
+      rowKey: (r) => r.weekStart,
       data: weeklyData,
       columns: [
         { key: 'weekStart', header: 'Week Starting', render: (r) => <span className="tabular-nums font-medium">{formatDate(r.weekStart)}</span> },
@@ -260,42 +260,42 @@ export function ReportsPage() {
       ],
     },
     monthly: {
-      rowKey: 'monthKey',
+      rowKey: (r) => r.monthKey,
       data: monthlyData,
       columns: [
         { key: 'monthLabel', header: 'Month' },
         { key: 'expected', header: 'Expected', render: (r) => <span className="tabular-nums">{formatINR(r.expected)}</span> },
         { key: 'collected', header: 'Collected', render: (r) => <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span> },
-        { key: 'pending', header: 'Pending', render: (r) => <span className="font-semibold text-red-600 tabular-nums">{formatINR(r.pending)}</span> },
+        { key: 'pending', header: 'Pending', render: (r) => <span className="font-semibold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'collectionRate', header: 'Collection %', render: (r) => <span className="font-semibold tabular-nums">{r.collectionRate}%</span> },
       ],
     },
     batch: {
-      rowKey: 'batchId',
+      rowKey: (r) => r.batchId,
       data: batchData,
       columns: [
         { key: 'batchName', header: 'Batch', render: (r) => <span className="font-semibold text-slate-900">{r.batchName} ({r.batchCode})</span> },
         { key: 'classLevel', header: 'Class', render: (r) => <Badge variant={r.classLevel} /> },
         { key: 'studentCount', header: 'Active Students', render: (r) => <span className="tabular-nums">{r.studentCount}</span> },
         { key: 'collected', header: 'Collected (Range)', render: (r) => <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span> },
-        { key: 'pending', header: 'Pending Balance', render: (r) => <span className="font-semibold text-red-600 tabular-nums">{formatINR(r.pending)}</span> },
+        { key: 'pending', header: 'Pending Balance', render: (r) => <span className="font-semibold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'collectionRate', header: 'Rate %', render: (r) => <span className="tabular-nums font-medium">{r.collectionRate}%</span> },
       ],
     },
     class: {
-      rowKey: 'classLevel',
+      rowKey: (r) => r.classLevel,
       data: classData,
       columns: [
         { key: 'label', header: 'Class', render: (r) => <Badge variant={r.classLevel} /> },
         { key: 'studentCount', header: 'Active Students', render: (r) => <span className="tabular-nums">{r.studentCount}</span> },
         { key: 'expected', header: 'Session Expected', render: (r) => <span className="tabular-nums">{formatINR(r.expected)}</span> },
         { key: 'collected', header: 'Collected (Range)', render: (r) => <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span> },
-        { key: 'pending', header: 'Pending Balance', render: (r) => <span className="font-semibold text-red-600 tabular-nums">{formatINR(r.pending)}</span> },
+        { key: 'pending', header: 'Pending Balance', render: (r) => <span className="font-semibold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'collectionRate', header: 'Rate %', render: (r) => <span className="tabular-nums font-medium">{r.collectionRate}%</span> },
       ],
     },
     student: {
-      rowKey: 'id',
+      rowKey: (r) => r.id,
       data: studentData,
       columns: [
         { key: 'rollNo', header: 'Student ID', render: (r) => <span className="font-mono text-xs">{r.rollNo}</span> },
@@ -304,12 +304,12 @@ export function ReportsPage() {
         { key: 'batchName', header: 'Batch' },
         { key: 'paidInRange', header: 'Paid (Range)', render: (r) => <span className="tabular-nums text-slate-700">{formatINR(r.paidInRange)}</span> },
         { key: 'totalPaid', header: 'Session Paid', render: (r) => <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(r.totalPaid)}</span> },
-        { key: 'pending', header: 'Pending', render: (r) => <span className={`font-semibold tabular-nums ${r.pending > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{formatINR(r.pending)}</span> },
+        { key: 'pending', header: 'Pending', render: (r) => <span className={`font-semibold tabular-nums ${r.pending > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{formatINR(r.pending)}</span> },
         { key: 'status', header: 'Status', render: (r) => <Badge variant={r.status} /> },
       ],
     },
     pending: {
-      rowKey: 'id',
+      rowKey: (r) => r.id,
       data: pendingData,
       columns: [
         { key: 'studentName', header: 'Student Name', render: (r) => <span className="font-semibold text-slate-900">{r.studentName}</span> },
@@ -318,7 +318,7 @@ export function ReportsPage() {
         { key: 'monthKey', header: 'Fee Month', render: (r) => formatMonthKey(r.monthKey) },
         { key: 'expected', header: 'Total Due', render: (r) => <span className="tabular-nums">{formatINR(r.expected)}</span> },
         { key: 'paid', header: 'Paid', render: (r) => <span className="text-emerald-700 tabular-nums">{formatINR(r.paid)}</span> },
-        { key: 'pending', header: 'Remaining', render: (r) => <span className="font-bold text-red-600 tabular-nums">{formatINR(r.pending)}</span> },
+        { key: 'pending', header: 'Remaining', render: (r) => <span className="font-bold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'status', header: 'Status', render: (r) => <Badge variant={r.status} /> },
       ],
     },
@@ -352,7 +352,7 @@ export function ReportsPage() {
             aria-label="Report start date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="h-9 px-3 text-sm bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
+            className="h-9 px-3 text-[13px] bg-white border border-slate-200/90 rounded-lg tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
           <label className="text-xs font-medium text-slate-600 ml-1">To:</label>
           <input
@@ -360,7 +360,7 @@ export function ReportsPage() {
             aria-label="Report end date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="h-9 px-3 text-sm bg-white border border-slate-300 rounded-lg tabular-nums focus:outline-none focus:border-slate-900"
+            className="h-9 px-3 text-[13px] bg-white border border-slate-200/90 rounded-lg tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -466,56 +466,62 @@ export function ReportsPage() {
               <p className="text-[11px] text-amber-800/80 mt-0.5">Partial allocation only</p>
             </div>
 
-            <div className="p-4 rounded-xl bg-red-50 border border-red-200">
-              <div className="flex items-center gap-2 text-red-700 text-xs font-medium">
+            <div className="p-4 rounded-xl bg-rose-50/80 border border-rose-200/90">
+              <div className="flex items-center gap-2 text-rose-700 text-xs font-medium">
                 <AlertCircle className="w-4 h-4" />
                 <span>Unpaid Students</span>
               </div>
-              <p className="text-2xl font-bold text-red-700 tabular-nums mt-2">
+              <p className="text-2xl font-bold font-display text-rose-700 tabular-nums mt-2">
                 {studentStatusBreakdown.unpaid}
               </p>
-              <p className="text-[11px] text-red-700/80 mt-0.5">₹0 allocated for period</p>
+              <p className="text-[11px] text-rose-700/80 mt-0.5">₹0 allocated for period</p>
             </div>
           </div>
 
           <div className="lg:col-span-5" style={{ width: '100%', height: 210 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={studentStatusBreakdown.chartData.filter((d) => d.count > 0)}
-                  dataKey="count"
-                  nameKey="name"
-                  cx="50%"
-                  cy="45%"
-                  innerRadius={45}
-                  outerRadius={70}
-                  paddingAngle={3}
-                >
-                  {studentStatusBreakdown.chartData
-                    .filter((d) => d.count > 0)
-                    .map((entry) => (
-                      <Cell key={entry.name} fill={entry.fill} />
-                    ))}
-                </Pie>
-                <Tooltip formatter={(val, name) => [`${val} student(s)`, name]} />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-              </PieChart>
-            </ResponsiveContainer>
+            {studentStatusBreakdown.chartData.every((d) => d.count === 0) ? (
+              <div className="h-full flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 text-xs text-slate-500">
+                No active student obligations for this period.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={studentStatusBreakdown.chartData.filter((d) => d.count > 0)}
+                    dataKey="count"
+                    nameKey="name"
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={45}
+                    outerRadius={70}
+                    paddingAngle={3}
+                  >
+                    {studentStatusBreakdown.chartData
+                      .filter((d) => d.count > 0)
+                      .map((entry) => (
+                        <Cell key={entry.name} fill={entry.fill} />
+                      ))}
+                  </Pie>
+                  <Tooltip formatter={(val, name) => [`${val} student(s)`, name]} />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </Card>
 
       {/* 7-Report Selector Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="bg-white p-1.5 rounded-xl border border-slate-200/85 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-wrap gap-1">
         {REPORT_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveReport(tab.id)}
-            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-[13px] font-medium cursor-pointer transition-all ${
               activeReport === tab.id
-                ? 'bg-slate-900 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
             }`}
           >
             {tab.label}
@@ -537,6 +543,7 @@ export function ReportsPage() {
 
       {/* Detailed Report Table */}
       <DataTable
+        key={activeReport}
         columns={activeTable.columns}
         data={activeTable.data}
         rowKey={activeTable.rowKey}

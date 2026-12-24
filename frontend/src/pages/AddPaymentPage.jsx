@@ -150,7 +150,7 @@ export function AddPaymentPage() {
     setImagePreview(preset.imageUrl);
     const ext = preset.fileName.split('.').pop() || 'png';
     const { objectPath } = storageService.buildScreenshotObjectPath({
-      coachingCentreId: user?.coachingCentreId,
+      ownerId: user?.id,
       ext,
     });
     setScreenshotPath(objectPath);
@@ -393,8 +393,55 @@ export function AddPaymentPage() {
     <div className="space-y-6">
       <PageHeader
         title="Add Payment"
-        description="Upload a WhatsApp screenshot, review simulated mock extraction, match a registered student, and allocate across one or more fee months."
+        description="Upload a WhatsApp screenshot, review extraction, match a registered student, and allocate across one or more fee months."
       />
+
+      {/* Horizontal 5-Step Progress Indicator */}
+      {!confirmedResult && (
+        <div className="bg-white rounded-xl border border-slate-200/85 px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-x-auto">
+          <div className="flex items-center justify-between gap-2 min-w-[540px]">
+            {[
+              { num: 1, label: 'Upload Screenshot', done: Boolean(imagePreview) },
+              { num: 2, label: 'Extract Details', done: hasAnalysis },
+              { num: 3, label: 'Match Student', done: Boolean(selectedStudentId) },
+              {
+                num: 4,
+                label: 'Allocate Dues',
+                done: Object.values(allocationsMap).some((v) => Number(v) > 0),
+              },
+              { num: 5, label: 'Confirm Receipt', done: Boolean(confirmedResult) },
+            ].map((step, idx, arr) => (
+              <div key={step.num} className="flex items-center gap-2 flex-1 last:flex-none">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`w-6 h-6 rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums transition-colors ${
+                      step.done
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-slate-100 text-slate-600 ring-1 ring-slate-200'
+                    }`}
+                  >
+                    {step.done ? '✓' : step.num}
+                  </span>
+                  <span
+                    className={`text-xs font-medium whitespace-nowrap ${
+                      step.done ? 'text-slate-900' : 'text-slate-500'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </div>
+                {idx < arr.length - 1 && (
+                  <div
+                    className={`h-px flex-1 mx-2 ${
+                      step.done ? 'bg-emerald-300' : 'bg-slate-200'
+                    }`}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {confirmedResult ? (
         <Card className="border-emerald-300 bg-emerald-50/40">

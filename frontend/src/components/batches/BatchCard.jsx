@@ -1,6 +1,7 @@
 import { Calendar, Clock, Edit2, MapPin, Trash2, Users } from 'lucide-react';
 import { formatTime12h } from '../../services/batchService';
 import { formatINR } from '../../utils/currency';
+import { getFeePatternMeta } from '../../utils/feeCalculator';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
@@ -22,18 +23,20 @@ export function BatchCard({
   const timeRange = `${formatTime12h(batch.startTime)} – ${formatTime12h(batch.endTime)}`;
 
   return (
-    <Card className="flex flex-col justify-between gap-4">
+    <Card interactive className="flex flex-col justify-between gap-4">
       <div>
         <div className="flex items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-900 text-white">
+              <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-900 text-white tracking-wide">
                 {batch.batchCode || batch.id.toUpperCase()}
               </span>
               <Badge variant={batch.classLevel} />
             </div>
-            <h3 className="text-base font-bold text-slate-900 mt-2">{batch.name}</h3>
-            <p className="text-xs text-slate-500">{batch.stream}</p>
+            <h3 className="text-base font-bold font-display text-slate-900 mt-2.5 truncate">
+              {batch.name}
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">{batch.stream}</p>
           </div>
 
           {canManage && (
@@ -51,7 +54,7 @@ export function BatchCard({
                     ? 'Delete empty batch'
                     : `Cannot delete: ${assignedStudentsCount} student(s) assigned`
                 }
-                className={canDelete ? 'text-red-600 hover:bg-red-50 hover:text-red-700' : ''}
+                className={canDelete ? 'text-rose-600 hover:bg-rose-50 hover:text-rose-700' : ''}
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </Button>
@@ -61,7 +64,7 @@ export function BatchCard({
 
         <div className="mt-4 space-y-2 text-xs text-slate-600">
           <p className="flex items-start gap-2">
-            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+            <Calendar className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
             <span className="font-medium text-slate-800">{daysText}</span>
           </p>
           <p className="flex items-center gap-2 tabular-nums">
@@ -70,32 +73,40 @@ export function BatchCard({
           </p>
           <p className="flex items-center gap-2">
             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span>
+            <span className="truncate">
               {batch.room} · {leadTeacherName}
             </span>
           </p>
         </div>
       </div>
 
-      <div className="pt-3 border-t border-slate-200/80 space-y-3">
-        <div className="flex items-center justify-between text-xs">
+      <div className="pt-3.5 border-t border-slate-100 space-y-3">
+        <div className="flex items-center justify-between text-xs gap-2">
           <span className="inline-flex items-center gap-1.5 text-slate-600">
-            <Users className="w-3.5 h-3.5 text-slate-700" />
+            <Users className="w-3.5 h-3.5 text-slate-500" />
             <span className="font-semibold text-slate-900 tabular-nums">
               {assignedStudentsCount}
-            </span>{' '}
-            assigned ({activeStudentsCount} active) / {batch.capacity} seats
+            </span>
+            <span className="text-slate-500">
+              assigned ({activeStudentsCount} active) / {batch.capacity}
+            </span>
           </span>
-          <span className="font-bold text-emerald-700 tabular-nums">
-            {formatINR(batch.monthlyFee)}/mo
+          <span className="font-bold text-emerald-700 tabular-nums shrink-0">
+            {formatINR(batch.monthlyFee)}
+            {getFeePatternMeta(batch.feePattern).shortSuffix}
           </span>
         </div>
 
-        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-          <div className="h-full bg-slate-900 rounded-full" style={{ width: `${fillPct}%` }} />
+        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              fillPct >= 90 ? 'bg-amber-500' : 'bg-indigo-600'
+            }`}
+            style={{ width: `${fillPct}%` }}
+          />
         </div>
 
-        <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="pt-0.5">
           <Button
             variant="secondary"
             size="sm"

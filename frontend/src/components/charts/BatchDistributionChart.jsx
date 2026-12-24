@@ -1,8 +1,17 @@
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
-const BATCH_COLORS = ['#0f172a', '#059669', '#2563eb', '#7c3aed', '#d97706'];
+const BATCH_COLORS = ['#4f46e5', '#059669', '#0ea5e9', '#8b5cf6', '#f59e0b'];
 
-export function BatchDistributionChart({ data, height = 260 }) {
+const TOOLTIP_STYLE = {
+  backgroundColor: '#ffffff',
+  borderRadius: '12px',
+  border: '1px solid #e2e8f0',
+  boxShadow: '0 10px 25px -5px rgba(15, 23, 42, 0.1)',
+  fontSize: '12px',
+  padding: '8px 12px',
+};
+
+export function BatchDistributionChart({ data, height = 270 }) {
   return (
     <div style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
@@ -12,10 +21,12 @@ export function BatchDistributionChart({ data, height = 260 }) {
             dataKey="students"
             nameKey="name"
             cx="50%"
-            cy="44%"
-            innerRadius={52}
-            outerRadius={78}
+            cy="43%"
+            innerRadius={56}
+            outerRadius={80}
             paddingAngle={3}
+            stroke="#ffffff"
+            strokeWidth={2}
           >
             {data.map((entry, idx) => (
               <Cell key={entry.id} fill={BATCH_COLORS[idx % BATCH_COLORS.length]} />
@@ -23,14 +34,13 @@ export function BatchDistributionChart({ data, height = 260 }) {
           </Pie>
           <Tooltip
             formatter={(val, name) => [`${val} students`, name]}
-            contentStyle={{
-              backgroundColor: '#ffffff',
-              borderRadius: '10px',
-              border: '1px solid #e2e8f0',
-              fontSize: '12px',
-            }}
+            contentStyle={TOOLTIP_STYLE}
           />
-          <Legend wrapperStyle={{ fontSize: '11px' }} />
+          <Legend
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ fontSize: '11px', color: '#475569', paddingTop: '6px' }}
+          />
         </PieChart>
       </ResponsiveContainer>
     </div>

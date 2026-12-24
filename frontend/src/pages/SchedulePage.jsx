@@ -12,21 +12,21 @@ import { useToast } from '../hooks/useToast';
 
 export function SchedulePage() {
   const { user } = useAuth();
-  const { isAdmin, canManageSchedule } = usePermissions();
-  const { schedules, batches, users, addScheduleSlot, deleteScheduleSlot } = useCoachingData();
+  const { canViewBatches } = usePermissions();
+  const { schedules, batches, addScheduleSlot, deleteScheduleSlot } = useCoachingData();
   const { addToast } = useToast();
 
   const [batchFilter, setBatchFilter] = useState('all');
-  const [teacherFilter, setTeacherFilter] = useState(isAdmin ? 'all' : user?.id || 'all');
   const [modalOpen, setModalOpen] = useState(false);
+
+  const teacherUsers = useMemo(() => (user ? [user] : []), [user]);
 
   const filteredSlots = useMemo(() => {
     return schedules.filter((slot) => {
       if (batchFilter !== 'all' && slot.batchId !== batchFilter) return false;
-      if (teacherFilter !== 'all' && slot.teacherId !== teacherFilter) return false;
       return true;
     });
-  }, [schedules, batchFilter, teacherFilter]);
+  }, [schedules, batchFilter]);
 
   const handleSaveSlot = (formValues) => {
     const conflict = addScheduleSlot(formValues);
@@ -51,7 +51,7 @@ export function SchedulePage() {
         title="Class Schedule"
         description="Weekly Class 11th & 12th timetable with classroom and faculty conflict checks."
         actions={
-          canManageSchedule && (
+          canViewBatches && (
             <Button onClick={() => setModalOpen(true)}>
               <Plus className="w-4 h-4" />
               Add Class Slot
@@ -70,22 +70,13 @@ export function SchedulePage() {
             ...batches.map((b) => ({ value: b.id, label: b.name })),
           ]}
         />
-        <SelectFilter
-          label="Filter by Teacher"
-          value={teacherFilter}
-          onChange={setTeacherFilter}
-          options={[
-            { value: 'all', label: 'All Teachers' },
-            ...users.map((u) => ({ value: u.id, label: u.name })),
-          ]}
-        />
       </FilterBar>
 
       <WeeklyTimetableGrid
         slots={filteredSlots}
         batches={batches}
-        users={users}
-        canManage={canManageSchedule}
+        users={teacherUsers}
+        canManage={canViewBatches}
         onDeleteSlot={handleDeleteSlot}
       />
 
@@ -93,7 +84,7 @@ export function SchedulePage() {
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         batches={batches}
-        users={users}
+        users={teacherUsers}
         onSave={handleSaveSlot}
       />
     </div>

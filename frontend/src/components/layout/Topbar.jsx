@@ -1,34 +1,16 @@
-import { ArrowLeftRight, LogOut, Menu } from 'lucide-react';
+import { LogOut, Menu } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { useCoachingData } from '../../hooks/useCoachingData';
-import { useToast } from '../../hooks/useToast';
 import { Badge } from '../common/Badge';
 
 export function Topbar({ onOpenMobileMenu }) {
-  const { user, logout, switchDemoUser } = useAuth();
-  const { users, settings } = useCoachingData();
-  const { addToast } = useToast();
+  const { user, logout } = useAuth();
+  const { settings } = useCoachingData();
   const navigate = useNavigate();
 
-  const handleQuickRoleToggle = () => {
-    const target =
-      user?.role === 'admin'
-        ? users.find((u) => u.role === 'teacher' && u.status === 'active')
-        : users.find((u) => u.role === 'admin');
-
-    if (!target) return;
-    switchDemoUser(target);
-    addToast({
-      type: 'info',
-      title: `Switched to ${target.name}`,
-      message: `Viewing app as ${target.role === 'admin' ? 'Owner / Admin' : 'Teacher'}`,
-    });
-    navigate('/dashboard');
-  };
-
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -54,22 +36,11 @@ export function Topbar({ onOpenMobileMenu }) {
       </div>
 
       <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={handleQuickRoleToggle}
-          title="Quickly preview Owner vs Teacher view"
-          className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer"
-        >
-          <ArrowLeftRight className="w-3.5 h-3.5 text-indigo-600" />
-          <span>{user?.role === 'admin' ? 'Preview Teacher' : 'Switch to Owner'}</span>
-        </button>
-
         <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
           <div className="text-right hidden sm:block">
             <p className="text-xs font-semibold text-slate-900 leading-tight">{user?.name}</p>
-            <p className="text-[11px] text-slate-500 leading-tight">{user?.designation}</p>
           </div>
-          <Badge variant={user?.role}>{user?.role === 'admin' ? 'Owner' : 'Teacher'}</Badge>
+          <Badge variant="teacher">Teacher</Badge>
           <button
             type="button"
             onClick={handleLogout}

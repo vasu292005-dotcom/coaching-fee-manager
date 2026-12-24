@@ -12,7 +12,7 @@ export function PaymentDetailDrawer({
   batch,
   allPayments,
   dueDay,
-  isAdmin = true,
+  canManagePayments = true,
   onClose,
   onOpenScreenshot,
   onUpdateStatus,
@@ -22,7 +22,7 @@ export function PaymentDetailDrawer({
 
   const studentPayments = allPayments
     .filter((p) => p.studentId === payment.studentId)
-    .sort((a, b) => b.paidDate.localeCompare(a.paidDate));
+    .sort((a, b) => String(b.paidDate || '').localeCompare(String(a.paidDate || '')));
 
   const studentSummary = student
     ? computeStudentFeeSummary(student, allPayments, dueDay)
@@ -37,12 +37,14 @@ export function PaymentDetailDrawer({
     >
       <div className="space-y-6">
         {/* Status & Amount Header */}
-        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-slate-50/85 border border-slate-200/85 flex items-center justify-between gap-3">
           <div>
-            <p className="text-xs text-slate-500">Transaction Amount</p>
+            <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+              Transaction Amount
+            </p>
             <p
-              className={`text-2xl font-bold tabular-nums mt-0.5 ${
-                payment.status === 'reversed' ? 'text-red-600 line-through' : 'text-emerald-700'
+              className={`text-2xl font-bold font-display tabular-nums mt-1 ${
+                payment.status === 'reversed' ? 'text-rose-600 line-through' : 'text-emerald-700'
               }`}
             >
               {formatINR(payment.amount)}
@@ -130,9 +132,9 @@ export function PaymentDetailDrawer({
           </div>
         )}
 
-        {/* Reconciliation Controls (Admin Only) */}
+        {/* Reconciliation Controls */}
         <div className="flex flex-wrap gap-2.5">
-          {isAdmin && (payment.status === 'needs_verification' || payment.status === 'recorded') && (
+          {canManagePayments && (payment.status === 'needs_verification' || payment.status === 'recorded') && (
             <Button
               variant="success"
               size="sm"
@@ -148,7 +150,7 @@ export function PaymentDetailDrawer({
               Mark Reconciled
             </Button>
           )}
-          {isAdmin && payment.status !== 'reversed' && (
+          {canManagePayments && payment.status !== 'reversed' && (
             <Button
               variant="danger"
               size="sm"
@@ -182,7 +184,7 @@ export function PaymentDetailDrawer({
               <span className="text-emerald-700 font-semibold">
                 Paid: {formatINR(studentSummary.totalPaid)}
               </span>
-              <span className="text-red-600 font-semibold">
+              <span className="text-rose-600 font-semibold">
                 Pending: {formatINR(studentSummary.totalPending)}
               </span>
             </div>
@@ -211,7 +213,7 @@ export function PaymentDetailDrawer({
                 </div>
                 <span
                   className={`font-bold tabular-nums ${
-                    item.status === 'reversed' ? 'text-red-600 line-through' : 'text-emerald-700'
+                    item.status === 'reversed' ? 'text-rose-600 line-through' : 'text-emerald-700'
                   }`}
                 >
                   {formatINR(item.amount)}

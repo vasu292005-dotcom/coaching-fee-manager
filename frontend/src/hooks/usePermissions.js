@@ -1,34 +1,27 @@
 import { useAuth } from './useAuth';
 
 /**
- * Centralized UI capability flags derived from authenticated user role & permissions.
- * Backend endpoints and Supabase RLS enforce the authoritative checks.
+ * Capability flags for authenticated teachers.
+ * Every verified user is an independent teacher managing their own workspace.
+ * Data isolation is enforced by FastAPI ownership checks and Supabase RLS.
  */
 export function usePermissions() {
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const isTeacher = user?.role === 'teacher';
-  const isActiveStaff = Boolean(user) && (isAdmin || isTeacher);
-
-  const canRecordPayments = isAdmin || (isTeacher && Boolean(user?.canRecordPayments));
-  const canViewPayments =
-    isAdmin || (isTeacher && Boolean(user?.canViewPayments || user?.canRecordPayments));
+  const { user, isAuthenticated } = useAuth();
+  const isActiveTeacher = Boolean(isAuthenticated && user && user.isActive !== false);
 
   return {
-    role: user?.role || 'guest',
-    isAdmin,
-    isTeacher,
-    canViewStudents: isActiveStaff,
-    canManageStudents: isAdmin,
-    canViewBatches: isActiveStaff,
-    canManageBatches: isAdmin,
-    canUploadScreenshots: isActiveStaff,
-    canAnalyzeScreenshots: isActiveStaff,
-    canRecordPayments,
-    canViewPayments,
-    canManageFeeObligations: isAdmin,
-    canViewReports: isAdmin,
-    canManageSettings: isAdmin,
-    canManageTeachers: isAdmin,
+    role: 'teacher',
+    isTeacher: isActiveTeacher,
+    canViewStudents: isActiveTeacher,
+    canManageStudents: isActiveTeacher,
+    canViewBatches: isActiveTeacher,
+    canManageBatches: isActiveTeacher,
+    canUploadScreenshots: isActiveTeacher,
+    canAnalyzeScreenshots: isActiveTeacher,
+    canRecordPayments: isActiveTeacher,
+    canViewPayments: isActiveTeacher,
+    canManageFeeObligations: isActiveTeacher,
+    canViewReports: isActiveTeacher,
+    canManageSettings: isActiveTeacher,
   };
 }

@@ -16,7 +16,7 @@ export function AppLayout() {
   const [searchQuery, setSearchQuery] = useState('');
 
   return (
-    <div className="min-h-screen flex bg-white text-slate-900">
+    <div className="min-h-screen flex bg-slate-50 text-slate-900">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -24,19 +24,19 @@ export function AppLayout() {
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col bg-white">
+      <div className="flex-1 min-w-0 flex flex-col">
         <Header
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto bg-white">
+        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-7 pb-24 lg:pb-10 max-w-[1440px] w-full mx-auto">
           {apiError && (
-            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>{apiError}</span>
+            <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200/90 text-xs text-rose-800 shadow-xs">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span className="font-medium">{apiError}</span>
               </div>
               <Button size="sm" variant="secondary" onClick={() => refreshData()}>
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -51,7 +51,9 @@ export function AppLayout() {
               <LoadingState variant="table" rows={6} />
             </div>
           ) : (
-            <Outlet context={{ searchQuery }} />
+            <div className="animate-fade-in">
+              <Outlet context={{ searchQuery }} />
+            </div>
           )}
         </main>
       </div>

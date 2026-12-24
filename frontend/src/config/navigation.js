@@ -56,7 +56,7 @@ export const SIDEBAR_NAV_ITEMS = [
     path: '/settings',
     label: 'Settings',
     icon: 'Settings',
-    description: 'Invite teachers, manage teacher permissions, and configure centre settings.',
+    description: 'Manage your teacher profile, centre details, and fee reminder rules.',
     permission: 'canManageSettings',
   },
 ];

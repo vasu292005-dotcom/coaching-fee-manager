@@ -111,6 +111,7 @@ export function mapApiStudentToFrontend(row) {
     guardianPhone: row.parent_phone,
     schoolName: 'Apex Partner School',
     monthlyFee: Number(row.monthly_fee) || 0,
+    feePattern: row.fee_pattern || 'monthly',
     discount: 0,
     joinedDate: row.joining_date,
     status: row.status || 'active',
@@ -129,6 +130,7 @@ export function mapFrontendStudentToCreateRequest(formValues) {
     parent_name: String(formValues.guardianName || '').trim(),
     parent_phone: String(formValues.guardianPhone || '').trim(),
     monthly_fee: Math.max(1, Number(formValues.monthlyFee) || 4500),
+    fee_pattern: formValues.feePattern || 'monthly',
     joining_date: formValues.joinedDate || '2026-12-16',
     status: formValues.status || 'active',
   };
@@ -144,6 +146,7 @@ export function mapFrontendStudentToUpdateRequest(updates) {
   if (updates.guardianName !== undefined) payload.parent_name = String(updates.guardianName).trim();
   if (updates.guardianPhone !== undefined) payload.parent_phone = String(updates.guardianPhone).trim();
   if (updates.monthlyFee !== undefined) payload.monthly_fee = Number(updates.monthlyFee);
+  if (updates.feePattern !== undefined) payload.fee_pattern = updates.feePattern;
   if (updates.joinedDate !== undefined) payload.joining_date = updates.joinedDate;
   if (updates.status !== undefined) payload.status = updates.status;
   return payload;
@@ -167,6 +170,7 @@ export function mapApiBatchToFrontend(row) {
     startTime,
     endTime,
     monthlyFee: Number(row.monthly_fee) || 4500,
+    feePattern: row.fee_pattern || 'monthly',
     capacity: Number(row.capacity) || 30,
     room: row.room || 'Hall A (201)',
     timingSummary: buildTimingSummary(days, startTime, endTime),
@@ -193,6 +197,7 @@ export function mapFrontendBatchToCreateRequest(formValues) {
     start_time: formValues.startTime || '16:00',
     end_time: formValues.endTime || '18:00',
     monthly_fee: Math.max(1, Number(formValues.monthlyFee) || 4500),
+    fee_pattern: formValues.feePattern || 'monthly',
     capacity: Math.max(1, Number(formValues.capacity) || 30),
     room: String(formValues.room || 'Hall A (201)').trim(),
   };
@@ -216,6 +221,7 @@ export function mapFrontendBatchToUpdateRequest(updates) {
   if (updates.startTime !== undefined) payload.start_time = updates.startTime;
   if (updates.endTime !== undefined) payload.end_time = updates.endTime;
   if (updates.monthlyFee !== undefined) payload.monthly_fee = Number(updates.monthlyFee);
+  if (updates.feePattern !== undefined) payload.fee_pattern = updates.feePattern;
   if (updates.capacity !== undefined) payload.capacity = Number(updates.capacity);
   if (updates.room !== undefined) payload.room = String(updates.room).trim();
   if (updates.status !== undefined) payload.status = updates.status;

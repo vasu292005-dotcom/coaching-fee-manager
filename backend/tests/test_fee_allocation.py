@@ -34,6 +34,7 @@ class FeeAllocationEngineTests(unittest.TestCase):
         mock_store.STUDENTS.append(
             {
                 "id": self.example_student_id,
+                "owner_id": mock_store.MOCK_TEACHER_A_ID,
                 "student_id": "ASA-11-900",
                 "full_name": "Rohan Example",
                 "class_level": "11th",
@@ -267,9 +268,8 @@ class FeeAllocationEngineTests(unittest.TestCase):
         client = TestClient(app)
         token = jwt.encode(
             {
-                "sub": "usr-admin-1",
-                "email": "owner@apexscholars.in",
-                "app_metadata": {"role": "admin", "is_active": True},
+                "sub": mock_store.MOCK_TEACHER_A_ID,
+                "email": "meera.iyer@apexscholars.in",
             },
             os.environ["SUPABASE_JWT_SECRET"],
             algorithm="HS256",

@@ -12,6 +12,7 @@ import { FilterBar, SelectFilter } from '../components/common/FilterBar';
 import { SearchBar } from '../components/common/SearchBar';
 import { StatCard } from '../components/common/StatCard';
 import { PageHeader } from '../components/layout/PageHeader';
+import { useAuth } from '../hooks/useAuth';
 import { useCoachingData } from '../hooks/useCoachingData';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePermissions } from '../hooks/usePermissions';
@@ -22,11 +23,11 @@ export function BatchesPage() {
   const outletContext = useOutletContext();
   const headerSearch = String(outletContext?.searchQuery || '');
 
+  const { user } = useAuth();
   const { canManageBatches } = usePermissions();
   const {
     batches,
     students,
-    users,
     addBatch,
     updateBatch,
     deleteBatch,
@@ -42,7 +43,6 @@ export function BatchesPage() {
 
   const effectiveSearch = (search || headerSearch).trim();
   const debouncedSearch = useDebounce(effectiveSearch, 180);
-  const userMap = useMemo(() => new Map(users.map((u) => [u.id, u])), [users]);
 
   const batchCounts = useMemo(() => {
     const map = new Map();
@@ -233,10 +233,10 @@ export function BatchesPage() {
                 key={b.id}
                 type="button"
                 onClick={() => setViewingBatchId(b.id)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-xs cursor-pointer transition-colors shadow-xs"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white border border-slate-200/90 hover:border-indigo-300 hover:bg-indigo-50/30 text-xs cursor-pointer transition-all shadow-2xs"
               >
                 <span className="font-semibold text-slate-900">{b.name}</span>
-                <Badge variant={b.classLevel} className="text-[10px] py-0 px-1.5" />
+                <Badge variant={b.classLevel} showDot={false} className="text-[10px] py-0 px-1.5" />
                 <span
                   className={`px-2 py-0.5 rounded-full font-semibold tabular-nums ${
                     counts.assigned === 0
@@ -283,7 +283,7 @@ export function BatchesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredBatches.map((batch) => {
             const counts = batchCounts.get(batch.id) || { assigned: 0, active: 0 };
-            const leadName = userMap.get(batch.leadTeacherId)?.name || 'Unassigned';
+            const leadName = user?.name || 'Teacher';
 
             return (
               <BatchCard
@@ -311,7 +311,7 @@ export function BatchesPage() {
           setModalOpen(false);
           setEditingBatch(null);
         }}
-        users={users}
+        currentTeacher={user}
         batches={batches}
         initialBatch={editingBatch}
         onSave={handleSaveBatch}

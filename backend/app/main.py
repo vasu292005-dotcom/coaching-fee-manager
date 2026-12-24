@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.exceptions import register_exception_handlers
-from app.routers import admin, batches, health, payments, reports, students
+from app.routers import auth, batches, health, payments, reports, students
 
 
 ALLOWED_CORS_METHODS: list[str] = ["GET", "POST", "PATCH", "DELETE", "OPTIONS"]
@@ -29,7 +29,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(application)
 
     application.include_router(health.router)
-    application.include_router(admin.router)
+    application.include_router(auth.router)
     application.include_router(batches.router)
     application.include_router(students.router)
     application.include_router(payments.router)

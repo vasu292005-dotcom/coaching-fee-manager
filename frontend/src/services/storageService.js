@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabaseClient';
 import { apiClient } from './apiClient';
 
 export const SCREENSHOT_BUCKET = 'payment-screenshots';
-export const DEFAULT_COACHING_CENTRE_ID = '11111111-1111-4111-8111-111111111111';
+export const DEFAULT_TEACHER_UUID = '11111111-1111-4111-8111-111111111111';
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024; // 5 MB
 export const ALLOWED_SCREENSHOT_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const ALLOWED_SCREENSHOT_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
@@ -73,26 +73,24 @@ export const storageService = {
   },
 
   /**
-   * Generates a unique, collision-free, PII-free Storage object path:
-   * <coaching_centre_uuid>/<upload_uuid>/<file_uuid>.<ext>
+   * Generates a unique, collision-free, PII-free Storage object path owned by the teacher:
+   * <teacher_uuid>/<upload_uuid>/<file_uuid>.<ext>
    */
-  buildScreenshotObjectPath({ coachingCentreId, uploadId, ext }) {
-    const safeCentreId = UUID_REGEX.test(coachingCentreId || '')
-      ? coachingCentreId
-      : DEFAULT_COACHING_CENTRE_ID;
+  buildScreenshotObjectPath({ ownerId, uploadId, ext }) {
+    const safeOwnerId = UUID_REGEX.test(ownerId || '') ? ownerId.toLowerCase() : DEFAULT_TEACHER_UUID;
     const safeUploadId = UUID_REGEX.test(uploadId || '') ? uploadId : generateUuid();
     const fileUuid = generateUuid();
     const safeExt = ALLOWED_SCREENSHOT_EXTENSIONS.includes(ext) ? ext : 'png';
 
     return {
       uploadId: safeUploadId,
-      objectPath: `${safeCentreId}/${safeUploadId}/${fileUuid}.${safeExt}`,
+      objectPath: `${safeOwnerId}/${safeUploadId}/${fileUuid}.${safeExt}`,
     };
   },
 
   /**
    * Uploads a screenshot to the private 'payment-screenshots' bucket (when Supabase is active)
-   * and records the object path (never a public URL) in public.uploads.
+   * and records the teacher-owned object path in public.uploads.
    */
   async uploadPaymentScreenshot({ file, user }) {
     const validation = this.validateScreenshotFile(file);
@@ -100,17 +98,19 @@ export const storageService = {
       throw new Error(validation.error);
     }
 
-    const coachingCentreId = user?.coachingCentreId || DEFAULT_COACHING_CENTRE_ID;
+    if (!user?.id) {
+      throw new Error('Authenticated teacher session is required to upload screenshots.');
+    }
+
     const { uploadId, objectPath } = this.buildScreenshotObjectPath({
-      coachingCentreId,
+      ownerId: user.id,
       ext: validation.ext,
     });
 
     if (!supabase) {
-      // Local mock phase: return PII-free private object path without public URLs
       return {
         uploadId,
-        coachingCentreId,
+        ownerId: user.id,
         screenshotPath: objectPath,
         storageMode: 'mock',
       };
@@ -121,7 +121,7 @@ export const storageService = {
       .upload(objectPath, file, {
         cacheControl: '3600',
         contentType: file.type || `image/${validation.ext === 'jpg' ? 'jpeg' : validation.ext}`,
-        upsert: false, // Never allow overwriting existing files
+        upsert: false,
       });
 
     if (uploadError) {
@@ -130,7 +130,7 @@ export const storageService = {
 
     const { error: dbError } = await supabase.from('uploads').insert({
       id: uploadId,
-      coaching_centre_id: coachingCentreId,
+      owner_id: user.id,
       screenshot_path: objectPath,
       processing_status: 'pending',
       uploaded_by: user.id,
@@ -142,20 +142,18 @@ export const storageService = {
 
     return {
       uploadId,
-      coachingCentreId,
+      ownerId: user.id,
       screenshotPath: objectPath,
       storageMode: 'supabase',
     };
   },
 
   /**
-   * Generates a short-lived signed URL for an authorized user to view a private screenshot.
-   * Never uses getPublicUrl().
+   * Generates a short-lived signed URL strictly for the owning teacher.
    */
   async getSignedScreenshotUrl(screenshotPath, expiresInSeconds = SIGNED_URL_TTL_SECONDS) {
     if (!screenshotPath) return null;
     if (screenshotPath.startsWith('data:image/')) {
-      // Local mock SVG / DataURL preview
       return screenshotPath;
     }
     if (!supabase) {
@@ -183,7 +181,7 @@ export const storageService = {
   },
 
   /**
-   * Admin-only deletion of a private screenshot object (enforced by Storage RLS).
+   * Teacher-only deletion of their own private screenshot object (enforced by Storage RLS).
    */
   async deletePaymentScreenshot(screenshotPath) {
     if (!screenshotPath || !supabase) return;

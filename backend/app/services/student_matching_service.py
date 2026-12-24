@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Any, Optional
 from app.config import get_settings
-from app.database import get_supabase_client
+from app.database import get_supabase_client, get_supabase_user_client
 from app.schemas import StudentMatchCandidate, StudentMatchingResult
 from app.services import mock_store
 
@@ -98,18 +98,24 @@ def _name_similarity(a: str, b: str) -> float:
     return full_ratio
 
 
-def fetch_active_students_from_supabase() -> list[RegisteredStudentRecord]:
+def fetch_active_students_from_supabase(
+    owner_id: Optional[str] = None,
+    access_token: Optional[str] = None,
+) -> list[RegisteredStudentRecord]:
     """
-    Query registered active students and their batch metadata from the Supabase `students` table.
-    Falls back to mock store when running in local mock mode.
+    Query registered active students and their batch metadata from the Supabase `students` table,
+    strictly scoped to the owning teacher (`owner_id`).
     """
     settings = get_settings()
-    client = get_supabase_client()
+    client = get_supabase_user_client(access_token) or get_supabase_client()
 
     if client is not None and not settings.use_mock_data:
+        if not owner_id:
+            return []
         res = (
             client.table("students")
-            .select("id, student_code, student_name, class, batch_id, is_active, batches(id, batch_name, class, days)")
+            .select("id, owner_id, student_code, student_name, class, class_days, batch_id, is_active, batches(id, batch_name, class, days)")
+            .eq("owner_id", owner_id)
             .eq("is_active", True)
             .execute()
         )
@@ -118,7 +124,7 @@ def fetch_active_students_from_supabase() -> list[RegisteredStudentRecord]:
         for row in rows:
             batch_info: dict[str, Any] = row.get("batches") or {}
             days_val = batch_info.get("days") or []
-            days_str = ", ".join(days_val) if isinstance(days_val, list) else str(days_val or "")
+            days_str = str(row.get("class_days") or (", ".join(days_val) if isinstance(days_val, list) else str(days_val or "")))
             records.append(
                 RegisteredStudentRecord(
                     id=str(row["id"]),
@@ -136,6 +142,8 @@ def fetch_active_students_from_supabase() -> list[RegisteredStudentRecord]:
     records = []
     for stu in mock_store.STUDENTS:
         if stu.get("status") != "active":
+            continue
+        if owner_id is not None and stu.get("owner_id") != owner_id:
             continue
         batch = mock_store.BATCHES.get(stu["batch_id"], {})
         records.append(
@@ -159,19 +167,30 @@ def match_student_records(
     class_level: Optional[str],
     batch_name: Optional[str],
     class_days: Optional[str | list[str]],
+    owner_id: Optional[str] = None,
+    access_token: Optional[str] = None,
     students_catalog: Optional[list[RegisteredStudentRecord]] = None,
 ) -> StudentMatchingResult:
     """
-    Deterministic multi-signal student matching following priority:
+    Deterministic multi-signal student matching scoped strictly to `owner_id`:
     1. Exact student name
     2. Normalized student name (whitespace/case) + careful spelling variation
     3. Class match
     4. Batch match
     5. Class days match
 
-    Never auto-creates new students and never trusts AI confidence alone.
+    Never auto-creates new students, never leaks another teacher's student list,
+    and never trusts AI confidence alone.
     """
-    catalog = [s for s in (students_catalog if students_catalog is not None else fetch_active_students_from_supabase()) if s.is_active]
+    catalog = [
+        s
+        for s in (
+            students_catalog
+            if students_catalog is not None
+            else fetch_active_students_from_supabase(owner_id=owner_id, access_token=access_token)
+        )
+        if s.is_active
+    ]
 
     raw_name = normalize_whitespace(student_name)
     norm_name = normalize_name(student_name)

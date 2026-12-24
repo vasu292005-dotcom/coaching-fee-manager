@@ -77,7 +77,7 @@ export function ExtractedDetailsSection({
             value={extracted.studentName}
             onChange={(e) => onChangeField('studentName', e.target.value)}
             placeholder="Extracted student name"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -86,7 +86,7 @@ export function ExtractedDetailsSection({
           <select
             value={extracted.classLevel}
             onChange={(e) => onChangeField('classLevel', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           >
             <option value="">Not detected</option>
             <option value="11th">11th</option>
@@ -101,7 +101,7 @@ export function ExtractedDetailsSection({
             value={extracted.batchName}
             onChange={(e) => onChangeField('batchName', e.target.value)}
             placeholder="e.g., Batch 11A"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -112,7 +112,7 @@ export function ExtractedDetailsSection({
             value={extracted.classDays}
             onChange={(e) => onChangeField('classDays', e.target.value)}
             placeholder="e.g., Monday, Wednesday, Friday"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -123,7 +123,7 @@ export function ExtractedDetailsSection({
             min="1"
             value={extracted.amount}
             onChange={(e) => onChangeField('amount', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white tabular-nums focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -134,10 +134,10 @@ export function ExtractedDetailsSection({
             value={extracted.transactionId}
             onChange={(e) => onChangeField('transactionId', e.target.value)}
             placeholder="Enter UPI / Bank Ref ID"
-            className={`w-full h-9 px-3 text-sm rounded-lg border bg-white font-mono focus:outline-none ${
+            className={`w-full h-9 px-3 text-sm rounded-lg border bg-white font-mono transition-all focus:outline-none focus:ring-3 ${
               isDuplicateTxn
-                ? 'border-red-400 focus:border-red-600'
-                : 'border-slate-300 focus:border-slate-900'
+                ? 'border-rose-400 focus:border-rose-600 focus:ring-rose-500/15'
+                : 'border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-500/12'
             }`}
           />
         </div>
@@ -148,7 +148,7 @@ export function ExtractedDetailsSection({
             type="date"
             value={extracted.transactionDate}
             onChange={(e) => onChangeField('transactionDate', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white tabular-nums focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -157,7 +157,7 @@ export function ExtractedDetailsSection({
           <select
             value={extracted.paymentMethod}
             onChange={(e) => onChangeField('paymentMethod', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           >
             <option value="UPI">UPI</option>
             <option value="Bank Transfer">Bank Transfer</option>
@@ -172,7 +172,7 @@ export function ExtractedDetailsSection({
             value={extracted.senderName}
             onChange={(e) => onChangeField('senderName', e.target.value)}
             placeholder="UPI payer / guardian name"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -183,7 +183,7 @@ export function ExtractedDetailsSection({
           <select
             value={extracted.paymentStatus}
             onChange={(e) => onChangeField('paymentStatus', e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           >
             <option value="needs_verification">Needs verification (Recommended)</option>
             <option value="recorded">Recorded (Desk entry)</option>

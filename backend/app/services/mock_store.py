@@ -12,9 +12,30 @@ SESSION_MONTHS = [
     "2026-12",
 ]
 
+MOCK_TEACHER_A_ID = "11111111-1111-4111-8111-111111111111"
+MOCK_TEACHER_B_ID = "22222222-2222-4222-8222-222222222222"
+
+TEACHER_PROFILES: dict[str, dict] = {
+    MOCK_TEACHER_A_ID: {
+        "id": MOCK_TEACHER_A_ID,
+        "email": "meera.iyer@apexscholars.in",
+        "full_name": "Dr. Meera Iyer",
+        "role": "teacher",
+        "is_active": True,
+    },
+    MOCK_TEACHER_B_ID: {
+        "id": MOCK_TEACHER_B_ID,
+        "email": "rajesh.sharma@apexscholars.in",
+        "full_name": "Rajesh Sharma",
+        "role": "teacher",
+        "is_active": True,
+    },
+}
+
 BATCHES = {
     "batch-11a": {
         "id": "batch-11a",
+        "owner_id": MOCK_TEACHER_A_ID,
         "code": "BATCH-11A",
         "name": "Batch 11A",
         "class_level": "11th",
@@ -30,6 +51,7 @@ BATCHES = {
     },
     "batch-11b": {
         "id": "batch-11b",
+        "owner_id": MOCK_TEACHER_A_ID,
         "code": "BATCH-11B",
         "name": "Batch 11B",
         "class_level": "11th",
@@ -45,6 +67,7 @@ BATCHES = {
     },
     "batch-12a": {
         "id": "batch-12a",
+        "owner_id": MOCK_TEACHER_A_ID,
         "code": "BATCH-12A",
         "name": "Batch 12A",
         "class_level": "12th",
@@ -60,6 +83,7 @@ BATCHES = {
     },
     "batch-12b": {
         "id": "batch-12b",
+        "owner_id": MOCK_TEACHER_A_ID,
         "code": "BATCH-12B",
         "name": "Batch 12B",
         "class_level": "12th",
@@ -75,47 +99,10 @@ BATCHES = {
     },
 }
 
-DEFAULT_COACHING_CENTRE_ID = "11111111-1111-4111-8111-111111111111"
-
-STAFF_PROFILES: list[dict] = [
-    {
-        "id": "usr-admin-1",
-        "email": "owner@apexscholars.in",
-        "full_name": "Rajesh Sharma",
-        "role": "admin",
-        "coaching_centre_id": DEFAULT_COACHING_CENTRE_ID,
-        "is_active": True,
-        "can_record_payments": True,
-        "can_view_payments": True,
-        "invite_status": "accepted",
-    },
-    {
-        "id": "usr-tch-1",
-        "email": "meera.iyer@apexscholars.in",
-        "full_name": "Dr. Meera Iyer",
-        "role": "teacher",
-        "coaching_centre_id": DEFAULT_COACHING_CENTRE_ID,
-        "is_active": True,
-        "can_record_payments": True,
-        "can_view_payments": True,
-        "invite_status": "accepted",
-    },
-    {
-        "id": "usr-tch-3",
-        "email": "ananya.d@apexscholars.in",
-        "full_name": "Ananya Deshmukh",
-        "role": "teacher",
-        "coaching_centre_id": DEFAULT_COACHING_CENTRE_ID,
-        "is_active": True,
-        "can_record_payments": False,
-        "can_view_payments": False,
-        "invite_status": "accepted",
-    },
-]
-
 STUDENTS: list[dict] = [
     {
         "id": "stu-101",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-11-001",
         "full_name": "Aarav Malhotra",
         "class_level": "11th",
@@ -129,6 +116,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-102",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-11-002",
         "full_name": "Diya Kulkarni",
         "class_level": "11th",
@@ -142,6 +130,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-103",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-11-003",
         "full_name": "Kabir Verma",
         "class_level": "11th",
@@ -155,6 +144,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-104",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-11-004",
         "full_name": "Ishita Sengupta",
         "class_level": "11th",
@@ -168,6 +158,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-201",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-12-001",
         "full_name": "Vihaan Saxena",
         "class_level": "12th",
@@ -181,6 +172,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-203",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-12-003",
         "full_name": "Arjun Deswal",
         "class_level": "12th",
@@ -194,6 +186,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-204",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-12-004",
         "full_name": "Sanya Bhatia",
         "class_level": "12th",
@@ -207,6 +200,7 @@ STUDENTS: list[dict] = [
     },
     {
         "id": "stu-206",
+        "owner_id": MOCK_TEACHER_A_ID,
         "student_id": "ASA-12-006",
         "full_name": "Tanvi Agarwal",
         "class_level": "12th",
@@ -240,6 +234,7 @@ def _build_initial_payments() -> list[dict]:
                     records.append(
                         {
                             "id": f"pay-{seq}",
+                            "owner_id": stu["owner_id"],
                             "payment_id": f"PAY-{seq}",
                             "student_id": stu["id"],
                             "batch_id": stu["batch_id"],
@@ -248,7 +243,8 @@ def _build_initial_payments() -> list[dict]:
                             "payment_date": date(2026, 12, 6),
                             "fee_month": month_key,
                             "payment_method": "Cash",
-                            "recorded_by": "Rajesh Sharma",
+                            "recorded_by": "Dr. Meera Iyer",
+                            "recorded_by_id": stu["owner_id"],
                             "status": "recorded",
                             "has_screenshot": False,
                             "notes": "Partial desk cash receipt",
@@ -264,6 +260,7 @@ def _build_initial_payments() -> list[dict]:
             records.append(
                 {
                     "id": f"pay-{seq}",
+                    "owner_id": stu["owner_id"],
                     "payment_id": f"PAY-{seq}",
                     "student_id": stu["id"],
                     "batch_id": stu["batch_id"],
@@ -272,7 +269,8 @@ def _build_initial_payments() -> list[dict]:
                     "payment_date": date(yr, mo, day),
                     "fee_month": month_key,
                     "payment_method": mode,
-                    "recorded_by": "Rajesh Sharma",
+                    "recorded_by": "Dr. Meera Iyer",
+                    "recorded_by_id": stu["owner_id"],
                     "status": "recorded" if month_key == "2026-12" and day == 12 else "reconciled",
                     "has_screenshot": mode == "UPI" and m_idx >= 7,
                     "notes": "Verified fee installment",
@@ -283,6 +281,7 @@ def _build_initial_payments() -> list[dict]:
     records.append(
         {
             "id": f"pay-{seq}",
+            "owner_id": MOCK_TEACHER_A_ID,
             "payment_id": f"PAY-{seq}",
             "student_id": "stu-103",
             "batch_id": "batch-11a",
@@ -292,6 +291,7 @@ def _build_initial_payments() -> list[dict]:
             "fee_month": "2026-12",
             "payment_method": "UPI",
             "recorded_by": "Dr. Meera Iyer",
+            "recorded_by_id": MOCK_TEACHER_A_ID,
             "status": "needs_verification",
             "has_screenshot": True,
             "notes": "WhatsApp screenshot uploaded; requires bank verification.",
@@ -316,6 +316,7 @@ def _build_initial_fee_dues() -> list[dict]:
             dues.append(
                 {
                     "id": f"due-{seq}",
+                    "owner_id": stu["owner_id"],
                     "student_id": stu["id"],
                     "fee_month": month_key,
                     "amount_due": stu["monthly_fee"],
@@ -339,6 +340,7 @@ def _build_initial_allocations() -> list[dict]:
         allocs.append(
             {
                 "id": f"alloc-{seq}",
+                "owner_id": p["owner_id"],
                 "payment_id": p["id"],
                 "fee_due_id": due_id,
                 "fee_month": p["fee_month"],
@@ -350,4 +352,6 @@ def _build_initial_allocations() -> list[dict]:
 
 
 PAYMENT_ALLOCATIONS: list[dict] = _build_initial_allocations()
+UPLOADS: list[dict] = []
+SCHEDULES: list[dict] = []
 AUDIT_LOGS: list[dict] = []

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { batchService } from '../../services/batchService';
 import { DAYS_OF_WEEK } from '../../utils/date';
+import { FEE_PATTERNS, getFeePatternMeta } from '../../utils/feeCalculator';
 import { isValidAmount } from '../../utils/validators';
 import { Button } from '../common/Button';
 import { Modal } from '../common/Modal';
@@ -21,6 +22,7 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
           startTime: initialBatch.startTime || '16:00',
           endTime: initialBatch.endTime || '18:00',
           monthlyFee: initialBatch.monthlyFee || 4500,
+          feePattern: initialBatch.feePattern || 'monthly',
           capacity: initialBatch.capacity || 30,
           room: initialBatch.room || 'Hall A (201)',
         }
@@ -35,6 +37,7 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
           startTime: '16:00',
           endTime: '18:00',
           monthlyFee: 4500,
+          feePattern: 'monthly',
           capacity: 30,
           room: 'Hall A (201)',
         },
@@ -42,14 +45,34 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
   const [errors, setErrors] = useState({});
 
   const handleClassChange = (classLevel) => {
-    setForm((prev) => ({
-      ...prev,
-      classLevel,
-      monthlyFee: initialBatch ? prev.monthlyFee : classLevel === '12th' ? 5000 : 4500,
-      batchCode: initialBatch
-        ? prev.batchCode
-        : batchService.suggestNextBatchCode(classLevel, batches),
-    }));
+    setForm((prev) => {
+      const baseMonthly = classLevel === '12th' ? 5000 : 4500;
+      const mult = getFeePatternMeta(prev.feePattern).intervalMonths;
+      return {
+        ...prev,
+        classLevel,
+        monthlyFee: initialBatch ? prev.monthlyFee : baseMonthly * mult,
+        batchCode: initialBatch
+          ? prev.batchCode
+          : batchService.suggestNextBatchCode(classLevel, batches),
+      };
+    });
+  };
+
+  const handlePatternChange = (nextPattern) => {
+    setForm((prev) => {
+      if (initialBatch) {
+        return { ...prev, feePattern: nextPattern };
+      }
+      const prevMult = getFeePatternMeta(prev.feePattern).intervalMonths || 1;
+      const nextMult = getFeePatternMeta(nextPattern).intervalMonths || 1;
+      const unitMonthly = Math.round((Number(prev.monthlyFee) || 4500) / prevMult);
+      return {
+        ...prev,
+        feePattern: nextPattern,
+        monthlyFee: Math.max(1, unitMonthly * nextMult),
+      };
+    });
   };
 
   const toggleDay = (day) => {
@@ -100,10 +123,10 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
   };
 
   const inputClass = (field) =>
-    `w-full h-9 px-3 text-sm rounded-lg border bg-white focus:outline-none focus:ring-2 ${
+    `w-full h-9 px-3 text-sm rounded-lg border bg-white transition-all focus:outline-none focus:ring-3 ${
       errors[field]
-        ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
-        : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10'
+        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+        : 'border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-500/12'
     }`;
 
   return (
@@ -151,7 +174,25 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
 
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">
-            Monthly Fee (₹) <span className="text-red-500">*</span>
+            Default Fee Pattern <span className="text-red-500">*</span>
+          </label>
+          <select
+            value={form.feePattern}
+            onChange={(e) => handlePatternChange(e.target.value)}
+            className={inputClass('feePattern')}
+          >
+            {FEE_PATTERNS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 mb-1">
+            Fee Amount ({getFeePatternMeta(form.feePattern).label}) (₹){' '}
+            <span className="text-red-500">*</span>
           </label>
           <input
             type="number"
@@ -177,10 +218,10 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
                   key={day}
                   type="button"
                   onClick={() => toggleDay(day)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-all ${
                     selected
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   {day.slice(0, 3)}
@@ -275,8 +316,15 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
   );
 }
 
-export function BatchFormModal({ isOpen, onClose, users, batches, initialBatch, onSave }) {
-  const teachers = users.filter((u) => u.status === 'active');
+export function BatchFormModal({
+  isOpen,
+  onClose,
+  currentTeacher = null,
+  batches,
+  initialBatch,
+  onSave,
+}) {
+  const teachers = currentTeacher ? [currentTeacher] : [{ id: 'teacher', name: 'Teacher' }];
 
   return (
     <Modal

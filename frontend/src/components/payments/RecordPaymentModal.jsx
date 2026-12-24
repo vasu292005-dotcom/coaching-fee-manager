@@ -74,7 +74,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
           <select
             value={form.studentId}
             onChange={(e) => handleStudentChange(e.target.value)}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           >
             {activeStudents.map((s) => (
               <option key={s.id} value={s.id}>
@@ -89,7 +89,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
           <select
             value={form.monthKey}
             onChange={(e) => setForm({ ...form, monthKey: e.target.value })}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           >
             {ACTIVE_SESSION_MONTHS.map((m) => (
               <option key={m} value={m}>
@@ -106,7 +106,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
             min="1"
             value={form.amount}
             onChange={(e) => setForm({ ...form, amount: e.target.value })}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 tabular-nums focus:outline-none focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -115,7 +115,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
           <select
             value={form.mode}
             onChange={(e) => setForm({ ...form, mode: e.target.value })}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           >
             <option value="UPI">UPI</option>
             <option value="Cash">Cash</option>
@@ -129,7 +129,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
             type="date"
             value={form.paidDate}
             onChange={(e) => setForm({ ...form, paidDate: e.target.value })}
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 tabular-nums focus:outline-none focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
 
@@ -143,7 +143,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
               value={form.utr}
               onChange={(e) => setForm({ ...form, utr: e.target.value })}
               placeholder="e.g., 634719820411"
-              className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 tabular-nums focus:outline-none focus:border-indigo-500"
+              className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 font-mono tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
             />
           </div>
         )}
@@ -155,7 +155,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
             value={form.notes}
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
             placeholder="Optional receipt note"
-            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-300 focus:outline-none focus:border-indigo-500"
+            className="w-full h-9 px-3 text-sm rounded-lg border border-slate-200/90 transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
         </div>
       </div>

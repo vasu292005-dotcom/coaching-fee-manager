@@ -17,7 +17,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../hooks/useToast';
 import { formatINR } from '../utils/currency';
 import { formatDate } from '../utils/date';
-import { computeStudentFeeSummary, getStudentNetFee } from '../utils/feeCalculator';
+import { computeStudentFeeSummary, getFeePatternMeta, getStudentNetFee } from '../utils/feeCalculator';
 
 export function StudentsPage() {
   const outletContext = useOutletContext();
@@ -158,11 +158,17 @@ export function StudentsPage() {
       ? [
           {
             key: 'monthlyFee',
-            header: 'Monthly Fee',
+            header: 'Fee Plan',
             render: (row) => (
-              <span className="font-medium text-slate-900 tabular-nums whitespace-nowrap">
-                {formatINR(row.netMonthlyFee)}
-              </span>
+              <div className="space-y-0.5 whitespace-nowrap">
+                <p className="font-medium text-slate-900 tabular-nums">
+                  {formatINR(row.netMonthlyFee)}
+                  <span className="text-xs text-slate-500">
+                    {getFeePatternMeta(row.feePattern).shortSuffix}
+                  </span>
+                </p>
+                <Badge variant={row.feePattern || 'monthly'} />
+              </div>
             ),
           },
           {
@@ -180,7 +186,7 @@ export function StudentsPage() {
             render: (row) => (
               <span
                 className={`font-semibold tabular-nums whitespace-nowrap ${
-                  row.feeSummary.totalPending > 0 ? 'text-red-600' : 'text-emerald-700'
+                  row.feeSummary.totalPending > 0 ? 'text-rose-600' : 'text-emerald-700'
                 }`}
               >
                 {formatINR(row.feeSummary.totalPending)}
@@ -357,7 +363,7 @@ export function StudentsPage() {
                 <span className="text-emerald-700 font-semibold">
                   Paid: {formatINR(row.feeSummary.totalPaid)}
                 </span>
-                <span className="text-red-600 font-semibold">
+                <span className="text-rose-600 font-semibold">
                   Pending: {formatINR(row.feeSummary.totalPending)}
                 </span>
               </div>

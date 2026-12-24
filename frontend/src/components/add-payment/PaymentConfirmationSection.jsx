@@ -60,7 +60,7 @@ export function PaymentConfirmationSection({
   const canConfirm = canRecordPayments && !isSubmitting && validationErrors.length === 0;
 
   return (
-    <Card className="border-slate-300">
+    <Card variant="elevated" className="border-slate-200/90">
       <CardHeader
         title="5. Confirmation Summary"
         subtitle="Review every detail and allocation line before confirming and recording this payment"
@@ -69,7 +69,7 @@ export function PaymentConfirmationSection({
 
       <div className="space-y-4">
         {/* Core Summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-white border border-slate-200 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs">
           <div>
             <p className="text-slate-500">Student</p>
             <p className="font-semibold text-slate-900 mt-0.5">

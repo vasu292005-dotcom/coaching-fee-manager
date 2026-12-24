@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { studentService } from '../../services/studentService';
+import { formatINR } from '../../utils/currency';
+import { FEE_PATTERNS, getFeePatternMeta } from '../../utils/feeCalculator';
 import { isValidAmount, isValidPhone } from '../../utils/validators';
 import { Button } from '../common/Button';
 import { Modal } from '../common/Modal';
@@ -27,6 +29,7 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
           guardianName: initialStudent.guardianName,
           guardianPhone: initialStudent.guardianPhone,
           monthlyFee: initialStudent.monthlyFee,
+          feePattern: initialStudent.feePattern || 'monthly',
           joinedDate: initialStudent.joinedDate,
           status: initialStudent.status || 'active',
         }
@@ -39,6 +42,7 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
           guardianName: '',
           guardianPhone: '',
           monthlyFee: firstBatch?.monthlyFee || 4500,
+          feePattern: firstBatch?.feePattern || 'monthly',
           joinedDate: '2026-12-12',
           status: 'active',
         },
@@ -52,6 +56,7 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
       batchId,
       classLevel: selected?.classLevel || prev.classLevel,
       monthlyFee: selected?.monthlyFee || prev.monthlyFee,
+      feePattern: selected?.feePattern || prev.feePattern,
     }));
   };
 
@@ -62,10 +67,24 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
       classLevel,
       batchId: matchingBatch?.id || prev.batchId,
       monthlyFee: matchingBatch?.monthlyFee || prev.monthlyFee,
+      feePattern: matchingBatch?.feePattern || prev.feePattern,
       rollNo: initialStudent
         ? prev.rollNo
         : studentService.suggestNextStudentId(classLevel, students),
     }));
+  };
+
+  const handleFeePatternChange = (nextPattern) => {
+    setForm((prev) => {
+      const prevMult = getFeePatternMeta(prev.feePattern).intervalMonths || 1;
+      const nextMult = getFeePatternMeta(nextPattern).intervalMonths || 1;
+      const unitMonthly = Math.round((Number(prev.monthlyFee) || 4500) / prevMult);
+      return {
+        ...prev,
+        feePattern: nextPattern,
+        monthlyFee: initialStudent ? prev.monthlyFee : Math.max(1, unitMonthly * nextMult),
+      };
+    });
   };
 
   const validate = () => {
@@ -117,10 +136,10 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
   };
 
   const inputClass = (field) =>
-    `w-full h-9 px-3 text-sm rounded-lg border bg-white focus:outline-none focus:ring-2 ${
+    `w-full h-9 px-3 text-sm rounded-lg border bg-white transition-all focus:outline-none focus:ring-3 ${
       errors[field]
-        ? 'border-red-400 focus:border-red-500 focus:ring-red-500/15'
-        : 'border-slate-300 focus:border-slate-900 focus:ring-slate-900/10'
+        ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/15'
+        : 'border-slate-200/90 focus:border-indigo-500 focus:ring-indigo-500/12'
     }`;
 
   return (
@@ -193,16 +212,16 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
             placeholder="e.g., Mon, Wed, Fri"
             className={inputClass('classDays')}
           />
-          <div className="flex flex-wrap gap-1.5 mt-1.5">
+          <div className="flex flex-wrap gap-1.5 mt-2">
             {CLASS_DAY_PRESETS.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => setForm({ ...form, classDays: preset })}
-                className={`px-2 py-0.5 rounded-md text-[11px] border cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer transition-all ${
                   form.classDays === preset
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 {preset}
@@ -244,9 +263,44 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
           )}
         </div>
 
+        <div className="sm:col-span-2">
+          <label className="block text-xs font-medium text-slate-700 mb-1.5">
+            Fee Pattern / Billing Cycle <span className="text-red-500">*</span>
+          </label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {FEE_PATTERNS.map((pattern) => {
+              const selected = form.feePattern === pattern.value;
+              return (
+                <button
+                  key={pattern.value}
+                  type="button"
+                  onClick={() => handleFeePatternChange(pattern.value)}
+                  className={`h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-all ${
+                    selected
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+                  }`}
+                >
+                  {pattern.label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-slate-500 mt-1.5">
+            Bills{' '}
+            <strong className="text-slate-700">
+              {formatINR(Number(form.monthlyFee) || 0)}
+              {getFeePatternMeta(form.feePattern).shortSuffix}
+            </strong>{' '}
+            every {getFeePatternMeta(form.feePattern).intervalMonths} month(s) starting from joining
+            date.
+          </p>
+        </div>
+
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">
-            Monthly Fee (₹) <span className="text-red-500">*</span>
+            Fee Amount ({getFeePatternMeta(form.feePattern).label}) (₹){' '}
+            <span className="text-red-500">*</span>
           </label>
           <input
             type="number"

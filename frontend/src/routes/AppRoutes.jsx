@@ -30,38 +30,10 @@ export function AppRoutes() {
         <Route path="students" element={<StudentsPage />} />
         <Route path="batches" element={<BatchesPage />} />
         <Route path="add-payment" element={<AddPaymentPage />} />
-        <Route
-          path="payments"
-          element={
-            <ProtectedRoute requiredPermission="canViewPayments">
-              <PaymentsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="pending-fees"
-          element={
-            <ProtectedRoute requiredPermission="canViewPayments">
-              <PendingFeesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="reports"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <ReportsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="settings"
-          element={
-            <ProtectedRoute allowedRoles={['admin']}>
-              <StaffAndSettingsPage />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="payments" element={<PaymentsPage />} />
+        <Route path="pending-fees" element={<PendingFeesPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="settings" element={<StaffAndSettingsPage />} />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />

@@ -26,7 +26,9 @@ function filterSettledAllocations(payments, { startDate, endDate, classFilter = 
 }
 
 function getWeekStartIso(isoDate) {
-  const date = new Date(`${isoDate}T00:00:00`);
+  if (!isoDate) return 'unknown';
+  const date = new Date(`${String(isoDate).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return 'unknown';
   const day = date.getDay();
   const diffToMon = day === 0 ? -6 : 1 - day;
   date.setDate(date.getDate() + diffToMon);

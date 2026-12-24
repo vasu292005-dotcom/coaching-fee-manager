@@ -29,13 +29,8 @@ SYNTHETIC_PNG_BYTES = base64.b64decode(
 def _make_admin_headers() -> dict[str, str]:
     token = jwt.encode(
         {
-            "sub": "usr-admin-1",
-            "email": "owner@apexscholars.in",
-            "app_metadata": {
-                "role": "admin",
-                "is_active": True,
-                "coaching_centre_id": mock_store.DEFAULT_COACHING_CENTRE_ID,
-            },
+            "sub": mock_store.MOCK_TEACHER_A_ID,
+            "email": "meera.iyer@apexscholars.in",
         },
         os.environ["SUPABASE_JWT_SECRET"],
         algorithm="HS256",

@@ -76,11 +76,13 @@ export function ScreenshotUploadSection({
             setDragging(false);
             validateAndLoad(e.dataTransfer.files);
           }}
-          className={`rounded-xl border-2 border-dashed p-8 text-center transition-colors bg-white ${
-            dragging ? 'border-slate-900 bg-slate-100/70' : 'border-slate-300 hover:border-slate-400'
+          className={`rounded-xl border-2 border-dashed p-8 text-center transition-all bg-slate-50/60 ${
+            dragging
+              ? 'border-indigo-500 bg-indigo-50/50 scale-[0.995]'
+              : 'border-slate-300/90 hover:border-indigo-400 hover:bg-slate-50'
           }`}
         >
-          <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center mx-auto mb-3">
+          <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200/90 text-indigo-600 flex items-center justify-center mx-auto mb-3 shadow-xs">
             <UploadCloud className="w-6 h-6" />
           </div>
           <p className="text-sm font-semibold text-slate-900">
@@ -145,13 +147,13 @@ export function ScreenshotUploadSection({
 
             <Button
               type="button"
+              variant="dark"
               disabled={isUploading || isAnalyzing}
               onClick={onAnalyze}
-              className="bg-slate-900 hover:bg-slate-800 text-white"
             >
               <Sparkles className="w-4 h-4 text-emerald-400" />
               {isAnalyzing
-                ? 'Simulating Extraction...'
+                ? 'Analysing Screenshot...'
                 : hasAnalysis
                   ? 'Re-Analyse Screenshot'
                   : 'Analyse Screenshot'}

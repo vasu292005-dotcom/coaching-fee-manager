@@ -1,6 +1,6 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
-from app.auth import AuthenticatedUser, get_current_user, require_admin
+from app.auth import AuthenticatedTeacher, get_current_teacher
 from app.schemas import (
     ClassLevel,
     StudentCreate,
@@ -20,28 +20,39 @@ async def get_students(
     batch_id: Optional[str] = Query(default=None),
     student_status: Optional[StudentStatus] = Query(default=None, alias="status"),
     search: Optional[str] = Query(default=None, max_length=120),
-    _current_user: AuthenticatedUser = Depends(get_current_user),
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
 ) -> StudentListResponse:
     return student_service.list_students(
+        owner_id=current_teacher.id,
         class_level=class_level,
         batch_id=batch_id,
         status=student_status,
         search=search,
+        access_token=current_teacher.access_token,
     )
 
 
 @router.post("", response_model=StudentResponse, status_code=status.HTTP_201_CREATED)
 async def create_student(
     payload: StudentCreate,
-    _admin: AuthenticatedUser = Depends(require_admin),
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
 ) -> StudentResponse:
-    return student_service.create_student(payload)
+    return student_service.create_student(
+        owner_id=current_teacher.id,
+        payload=payload,
+        access_token=current_teacher.access_token,
+    )
 
 
 @router.patch("/{student_id}", response_model=StudentResponse)
 async def update_student(
     student_id: str,
     payload: StudentUpdate,
-    _admin: AuthenticatedUser = Depends(require_admin),
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
 ) -> StudentResponse:
-    return student_service.update_student(student_id, payload)
+    return student_service.update_student(
+        owner_id=current_teacher.id,
+        student_id=student_id,
+        payload=payload,
+        access_token=current_teacher.access_token,
+    )

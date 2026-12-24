@@ -101,6 +101,7 @@ export const batchService = {
       startTime: formValues.startTime || '16:00',
       endTime: formValues.endTime || '18:00',
       monthlyFee: Number(formValues.monthlyFee) || 4500,
+      feePattern: formValues.feePattern || 'monthly',
       capacity: Number(formValues.capacity) || 30,
       room: formValues.room?.trim() || 'Hall A (201)',
       timingSummary: buildTimingSummary(daysOfClasses, formValues.startTime, formValues.endTime),

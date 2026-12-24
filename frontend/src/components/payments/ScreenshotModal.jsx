@@ -40,7 +40,7 @@ function ScreenshotPreviewBody({ payment }) {
   }
   if (urlError) {
     return (
-      <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+      <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
         {urlError}
       </div>
     );

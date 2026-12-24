@@ -74,6 +74,7 @@ export const studentService = {
       guardianPhone: formValues.guardianPhone.trim(),
       schoolName: formValues.schoolName?.trim() || 'Not Specified',
       monthlyFee: Number(formValues.monthlyFee) || 4500,
+      feePattern: formValues.feePattern || 'monthly',
       discount: Number(formValues.discount) || 0,
       joinedDate: formValues.joinedDate || '2026-12-12',
       status: formValues.status || 'active',

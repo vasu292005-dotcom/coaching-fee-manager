@@ -1,63 +1,74 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthContext } from './contextInstances';
 import { env } from '../config/env';
-import { MOCK_USERS } from '../data/mockUsers';
 import { useToast } from '../hooks/useToast';
 import { supabase } from '../lib/supabaseClient';
-import { configureApiClient } from '../services/apiClient';
+import { apiClient, configureApiClient } from '../services/apiClient';
 import { authService } from '../services/authService';
 
-const AUTH_STORAGE_KEY = 'cfm_auth_user_v2';
+const AUTH_STORAGE_KEY = 'cfm_teacher_auth_v3';
 
-async function fetchTrustedSupabaseProfile(authUser) {
+/**
+ * Fetches (or provisions on first OTP login) the logged-in teacher's profile.
+ * Never reads client metadata to assign roles; every verified user is a teacher.
+ */
+async function resolveSupabaseTeacherProfile(authUser) {
   if (!supabase || !authUser) return null;
 
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('id, full_name, role, is_active, can_record_payments, can_view_payments, coaching_centre_id')
-    .eq('id', authUser.id)
-    .single();
+  const fallbackName =
+    String(authUser.user_metadata?.full_name || '').trim() ||
+    String(authUser.email || 'Teacher').split('@')[0];
 
-  if (error || !profile || !profile.is_active) {
-    return null;
+  const { data: existing, error } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, role, is_active')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  if (!error && existing) {
+    if (existing.is_active === false) {
+      return null;
+    }
+    return {
+      id: existing.id,
+      email: existing.email || authUser.email,
+      name: existing.full_name || fallbackName,
+      role: 'teacher',
+      isActive: true,
+    };
   }
 
-  const role = profile.role === 'admin' ? 'admin' : 'teacher';
   return {
-    id: profile.id,
+    id: authUser.id,
     email: authUser.email,
-    name: profile.full_name || authUser.email,
-    role,
-    coachingCentreId: profile.coaching_centre_id || null,
-    designation: role === 'admin' ? 'Administrator' : 'Teacher',
-    isActive: Boolean(profile.is_active),
-    canRecordPayments: role === 'admin' ? true : Boolean(profile.can_record_payments),
-    canViewPayments:
-      role === 'admin' ? true : Boolean(profile.can_view_payments || profile.can_record_payments),
+    name: fallbackName,
+    role: 'teacher',
+    isActive: true,
   };
 }
 
 export function AuthProvider({ children }) {
   const { addToast } = useToast();
+
   const [user, setUser] = useState(() => {
-    if (env.isSupabaseConfigured) return null;
+    if (env.isSupabaseConfigured || !env.useMockData) return null;
     try {
       const saved = localStorage.getItem(AUTH_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && parsed.isActive !== false && parsed.status !== 'inactive') {
-          return parsed;
+        if (parsed && parsed.id && parsed.isActive !== false) {
+          return { ...parsed, role: 'teacher' };
         }
       }
     } catch {
       // Ignore storage read failures
     }
-    return null; // Unauthenticated by default until user signs in
+    return null;
   });
 
   const [authLoading, setAuthLoading] = useState(env.isSupabaseConfigured);
   const [accessToken, setAccessToken] = useState(() => {
-    if (env.isSupabaseConfigured) return null;
+    if (env.isSupabaseConfigured || !env.useMockData) return null;
     try {
       const saved = localStorage.getItem(AUTH_STORAGE_KEY);
       const parsed = saved ? JSON.parse(saved) : null;
@@ -66,6 +77,7 @@ export function AuthProvider({ children }) {
       return null;
     }
   });
+
   const accessTokenRef = useRef(accessToken);
   const authNoticeAtRef = useRef(0);
 
@@ -83,7 +95,7 @@ export function AuthProvider({ children }) {
           addToast({
             type: 'error',
             title: 'Session Expired (401)',
-            message: err?.message || 'Please sign in again to continue.',
+            message: err?.message || 'Please verify your email OTP again to continue.',
           });
         }
         if (supabase) {
@@ -98,8 +110,8 @@ export function AuthProvider({ children }) {
           authNoticeAtRef.current = now;
           addToast({
             type: 'error',
-            title: 'Permission Denied (403)',
-            message: err?.message || 'Your role is not authorized for this action.',
+            title: 'Access Denied (403)',
+            message: err?.message || 'You do not have access to this teacher resource.',
           });
         }
       },
@@ -121,8 +133,8 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      const trustedProfile = await fetchTrustedSupabaseProfile(session.user);
-      if (!trustedProfile) {
+      const teacherProfile = await resolveSupabaseTeacherProfile(session.user);
+      if (!teacherProfile) {
         await supabase.auth.signOut();
         if (mounted) {
           setUser(null);
@@ -133,7 +145,7 @@ export function AuthProvider({ children }) {
       }
 
       if (mounted) {
-        setUser(trustedProfile);
+        setUser(teacherProfile);
         setAccessToken(session.access_token);
         setAuthLoading(false);
       }
@@ -154,7 +166,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (env.isSupabaseConfigured) return;
+    if (env.isSupabaseConfigured || !env.useMockData) return;
     try {
       if (user) {
         localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
@@ -166,31 +178,54 @@ export function AuthProvider({ children }) {
     }
   }, [user]);
 
-  const login = useCallback(async ({ email, password, role }, users = MOCK_USERS) => {
+  const sendOtp = useCallback(async ({ email, fullName = '' }) => {
+    return authService.sendEmailOtp({ email, fullName });
+  }, []);
+
+  const verifyOtp = useCallback(async ({ email, otp, fullName = '' }) => {
+    const result = await authService.verifyEmailOtp({ email, otp, fullName });
+
     if (supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: String(email || '').trim(),
-        password,
-      });
-      if (error) throw new Error(error.message);
-      const trustedProfile = await fetchTrustedSupabaseProfile(data.user);
-      if (!trustedProfile) {
+      const teacherProfile = await resolveSupabaseTeacherProfile(result.authUser);
+      if (!teacherProfile) {
         await supabase.auth.signOut();
-        throw new Error('Your staff account is inactive or missing an assigned role.');
+        throw new Error('Unable to load your teacher profile.');
       }
-      setUser(trustedProfile);
-      setAccessToken(data.session?.access_token || null);
-      return trustedProfile;
+      setUser(teacherProfile);
+      setAccessToken(result.session.access_token);
+      return teacherProfile;
     }
 
-    const result = await authService.login({ email, role }, users);
-    if (result.user.status === 'inactive' || result.user.isActive === false) {
-      throw new Error('This staff account has been deactivated by the administrator.');
-    }
     setUser(result.user);
     setAccessToken(result.token);
     return result.user;
   }, []);
+
+  const updateProfileName = useCallback(
+    async (fullName) => {
+      const cleanName = String(fullName || '').trim();
+      if (cleanName.length < 2) {
+        throw new Error('Display name must be at least 2 characters.');
+      }
+
+      if (supabase && user?.id) {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ full_name: cleanName })
+          .eq('id', user.id);
+        if (error) throw new Error(error.message);
+      } else if (accessToken || !env.useMockData) {
+        try {
+          await apiClient.patch('/api/auth/me', { full_name: cleanName });
+        } catch (err) {
+          if (!env.useMockData || !err?.isNetworkError) throw err;
+        }
+      }
+
+      setUser((prev) => (prev ? { ...prev, name: cleanName } : prev));
+    },
+    [user, accessToken],
+  );
 
   const logout = useCallback(async () => {
     if (supabase) {
@@ -198,13 +233,11 @@ export function AuthProvider({ children }) {
     }
     setUser(null);
     setAccessToken(null);
-  }, []);
-
-  const switchDemoUser = useCallback((targetUser) => {
-    if (env.isSupabaseConfigured) return;
-    if (!targetUser || targetUser.status === 'inactive' || targetUser.isActive === false) return;
-    setUser(targetUser);
-    setAccessToken(`mock-jwt-${targetUser.id}`);
+    try {
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
   }, []);
 
   return (
@@ -214,9 +247,10 @@ export function AuthProvider({ children }) {
         accessToken,
         authLoading,
         isAuthenticated: Boolean(user),
-        login,
+        sendOtp,
+        verifyOtp,
+        updateProfileName,
         logout,
-        switchDemoUser,
       }}
     >
       {children}

@@ -12,102 +12,121 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @dataclass(frozen=True)
-class AuthenticatedUser:
+class AuthenticatedTeacher:
     id: str
     email: Optional[str]
-    role: str
     name: str
-    coaching_centre_id: Optional[str] = None
+    role: str = "teacher"
     is_active: bool = True
-    can_record_payments: bool = False
-    can_view_payments: bool = False
+    access_token: Optional[str] = None
 
 
-def _resolve_profile_claims(
+# Backward-compatible type alias used across routers
+AuthenticatedUser = AuthenticatedTeacher
+
+
+def _resolve_teacher_profile(
     user_id: str,
     email: Optional[str],
-    app_metadata: dict,
+    access_token: str,
     settings: Settings,
-) -> AuthenticatedUser:
+) -> AuthenticatedTeacher:
     """
-    Resolve authoritative role and permissions from server-managed sources:
-    1. Supabase public.profiles table (via service-role client when configured)
-    2. Local mock store / server-managed app_metadata (NEVER user_metadata)
+    Resolve the authenticated teacher's server-authoritative profile.
+    Every verified user is automatically a teacher (`role='teacher'`).
+    Never trusts client-supplied metadata for ownership or role escalation.
     """
     supa_admin = get_supabase_client()
     if supa_admin is not None and not settings.use_mock_data:
         try:
             res = (
                 supa_admin.table("profiles")
-                .select("id, full_name, role, is_active, can_record_payments, can_view_payments, coaching_centre_id")
+                .select("id, email, full_name, role, is_active")
                 .eq("id", user_id)
-                .single()
+                .maybe_single()
                 .execute()
             )
             row = getattr(res, "data", None)
             if row:
-                role = "admin" if row.get("role") == "admin" else "teacher"
-                is_active = bool(row.get("is_active", False))
-                return AuthenticatedUser(
+                return AuthenticatedTeacher(
                     id=user_id,
-                    email=email,
-                    role=role,
-                    name=str(row.get("full_name") or email or "Staff User"),
-                    coaching_centre_id=row.get("coaching_centre_id"),
-                    is_active=is_active,
-                    can_record_payments=True if role == "admin" else bool(row.get("can_record_payments", False)),
-                    can_view_payments=True
-                    if role == "admin"
-                    else bool(row.get("can_view_payments", False) or row.get("can_record_payments", False)),
+                    email=row.get("email") or email,
+                    name=str(row.get("full_name") or (email or "Teacher").split("@")[0]),
+                    role="teacher",
+                    is_active=bool(row.get("is_active", True)),
+                    access_token=access_token,
                 )
+
+            # Auto-provision teacher profile if auth user exists before trigger/first profile lookup
+            display_name = (email or "Teacher").split("@")[0]
+            supa_admin.table("profiles").upsert(
+                {
+                    "id": user_id,
+                    "email": email,
+                    "full_name": display_name,
+                    "role": "teacher",
+                    "is_active": True,
+                }
+            ).execute()
+            return AuthenticatedTeacher(
+                id=user_id,
+                email=email,
+                name=display_name,
+                role="teacher",
+                is_active=True,
+                access_token=access_token,
+            )
         except Exception:
             pass
 
-    # Mock / JWT app_metadata lookup (strictly ignoring user_metadata.role)
-    mock_profile = next(
-        (
-            p
-            for p in mock_store.STAFF_PROFILES
-            if p["id"] == user_id or (email and p["email"].lower() == email.lower())
-        ),
-        None,
-    )
-    if mock_profile is not None:
-        role = "admin" if mock_profile["role"] == "admin" else "teacher"
-        return AuthenticatedUser(
-            id=mock_profile["id"],
-            email=mock_profile["email"],
-            role=role,
-            name=mock_profile["full_name"],
-            coaching_centre_id=mock_profile.get("coaching_centre_id"),
-            is_active=bool(mock_profile["is_active"]),
-            can_record_payments=True if role == "admin" else bool(mock_profile["can_record_payments"]),
-            can_view_payments=True
-            if role == "admin"
-            else bool(mock_profile["can_view_payments"] or mock_profile["can_record_payments"]),
+    if settings.use_mock_data:
+        mock_profile = mock_store.TEACHER_PROFILES.get(user_id)
+        if mock_profile is None and email:
+            mock_profile = next(
+                (p for p in mock_store.TEACHER_PROFILES.values() if p["email"].lower() == email.lower()),
+                None,
+            )
+        if mock_profile is not None:
+            return AuthenticatedTeacher(
+                id=mock_profile["id"],
+                email=mock_profile["email"],
+                name=mock_profile["full_name"],
+                role="teacher",
+                is_active=bool(mock_profile.get("is_active", True)),
+                access_token=access_token,
+            )
+
+        # Auto-provision isolated teacher profile for newly registered OTP test users in mock mode
+        default_name = (email or f"Teacher {user_id[:6]}").split("@")[0]
+        created = {
+            "id": user_id,
+            "email": email or f"{user_id}@teacher.local",
+            "full_name": default_name,
+            "role": "teacher",
+            "is_active": True,
+        }
+        mock_store.TEACHER_PROFILES[user_id] = created
+        return AuthenticatedTeacher(
+            id=user_id,
+            email=created["email"],
+            name=created["full_name"],
+            role="teacher",
+            is_active=True,
+            access_token=access_token,
         )
 
-    raw_role = str(app_metadata.get("role") or "teacher").lower()
-    role = "admin" if raw_role == "admin" else "teacher"
-    is_active = bool(app_metadata.get("is_active", True))
-    can_record = True if role == "admin" else bool(app_metadata.get("can_record_payments", False))
-    can_view = True if role == "admin" else bool(app_metadata.get("can_view_payments", False) or can_record)
-    name = str(app_metadata.get("full_name") or email or "Staff User")
-    centre_id = app_metadata.get("coaching_centre_id")
-
-    return AuthenticatedUser(
+    display_name = (email or "Teacher").split("@")[0]
+    return AuthenticatedTeacher(
         id=user_id,
         email=email,
-        role=role,
-        name=name,
-        coaching_centre_id=str(centre_id) if centre_id else None,
-        is_active=is_active,
-        can_record_payments=can_record,
-        can_view_payments=can_view,
+        name=display_name,
+        role="teacher",
+        is_active=True,
+        access_token=access_token,
     )
 
 
-def _verify_with_jwt_secret(token: str, settings: Settings) -> AuthenticatedUser:
+def _verify_with_jwt_secret(token: str, settings: Settings) -> AuthenticatedTeacher:
     try:
         payload = jwt.decode(
             token,
@@ -124,11 +143,10 @@ def _verify_with_jwt_secret(token: str, settings: Settings) -> AuthenticatedUser
     if not user_id:
         raise AuthenticationError("Token is missing user subject.")
 
-    app_metadata = payload.get("app_metadata") or {}
-    return _resolve_profile_claims(user_id, payload.get("email"), app_metadata, settings)
+    return _resolve_teacher_profile(user_id, payload.get("email"), token, settings)
 
 
-def _verify_with_supabase_api(token: str, settings: Settings) -> AuthenticatedUser:
+def _verify_with_supabase_api(token: str, settings: Settings) -> AuthenticatedTeacher:
     client = get_supabase_auth_client()
     if client is None:
         raise AuthenticationError(
@@ -144,11 +162,10 @@ def _verify_with_supabase_api(token: str, settings: Settings) -> AuthenticatedUs
     if not supa_user:
         raise AuthenticationError("Invalid or expired Supabase session.")
 
-    app_metadata = getattr(supa_user, "app_metadata", None) or {}
-    return _resolve_profile_claims(
+    return _resolve_teacher_profile(
         str(supa_user.id),
         getattr(supa_user, "email", None),
-        app_metadata,
+        token,
         settings,
     )
 
@@ -156,49 +173,25 @@ def _verify_with_supabase_api(token: str, settings: Settings) -> AuthenticatedUs
 async def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     settings: Settings = Depends(get_settings),
-) -> AuthenticatedUser:
+) -> AuthenticatedTeacher:
     """
-    FastAPI dependency that strictly verifies a Supabase Bearer JWT
-    and ensures the user account is active.
+    FastAPI dependency that verifies a Supabase Bearer JWT and returns the authenticated teacher.
+    All queries downstream MUST enforce ownership via `owner_id == current_user.id`.
     """
     if not credentials or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise AuthenticationError("Missing or malformed Bearer authorization header.")
 
     token = credentials.credentials.strip()
-    user = (
+    teacher = (
         _verify_with_jwt_secret(token, settings)
         if settings.supabase_jwt_secret
         else _verify_with_supabase_api(token, settings)
     )
 
-    if not user.is_active:
-        raise ForbiddenError("Your staff account has been deactivated. Contact the administrator.")
+    if not teacher.is_active:
+        raise ForbiddenError("Your teacher account is inactive.")
 
-    return user
-
-
-async def require_admin(
-    current_user: AuthenticatedUser = Depends(get_current_user),
-) -> AuthenticatedUser:
-    """Restrict administrative routes (reports, teacher management, student writes) to admin."""
-    if current_user.role != "admin":
-        raise ForbiddenError("Administrator privileges are required for this action.")
-    return current_user
+    return teacher
 
 
-async def require_payment_viewer(
-    current_user: AuthenticatedUser = Depends(get_current_user),
-) -> AuthenticatedUser:
-    """Allow admins or explicitly authorized teachers to view payment history."""
-    if current_user.role != "admin" and not current_user.can_view_payments:
-        raise ForbiddenError("You do not have permission to view payment history.")
-    return current_user
-
-
-async def require_payment_recorder(
-    current_user: AuthenticatedUser = Depends(get_current_user),
-) -> AuthenticatedUser:
-    """Allow admins or explicitly authorized teachers to record payments."""
-    if current_user.role != "admin" and not current_user.can_record_payments:
-        raise ForbiddenError("You do not have permission to record fee payments.")
-    return current_user
+get_current_teacher = get_current_user

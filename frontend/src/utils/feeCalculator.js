@@ -12,6 +12,35 @@ export const ACTIVE_SESSION_MONTHS = [
   '2026-12',
 ];
 
+export const FEE_PATTERNS = [
+  { value: 'monthly', label: 'Monthly', intervalMonths: 1, shortSuffix: '/mo' },
+  { value: 'quarterly', label: 'Quarterly (3 mo)', intervalMonths: 3, shortSuffix: '/qtr' },
+  { value: 'half_yearly', label: 'Half-Yearly (6 mo)', intervalMonths: 6, shortSuffix: '/6 mo' },
+  { value: 'annual', label: 'Annual (12 mo)', intervalMonths: 12, shortSuffix: '/yr' },
+];
+
+export function getFeePatternMeta(pattern = 'monthly') {
+  return FEE_PATTERNS.find((p) => p.value === pattern) || FEE_PATTERNS[0];
+}
+
+/**
+ * Returns true if `monthKey` (YYYY-MM) falls on a billing due month for the student's
+ * selected fee pattern (Monthly = every 1 mo, Quarterly = every 3 mo, Half-Yearly = every 6 mo, Annual = every 12 mo).
+ */
+export function isBillingMonthForStudent(student, monthKey) {
+  const joinedMonth = (student?.joinedDate || '2026-04-01').slice(0, 7);
+  const leftMonth = student?.leftDate ? student.leftDate.slice(0, 7) : null;
+  if (!monthKey || monthKey < joinedMonth || (leftMonth && monthKey > leftMonth)) {
+    return false;
+  }
+
+  const [jy, jm] = joinedMonth.split('-').map(Number);
+  const [my, mm] = monthKey.split('-').map(Number);
+  const monthsDiff = (my - jy) * 12 + (mm - jm);
+  const { intervalMonths } = getFeePatternMeta(student?.feePattern || 'monthly');
+  return monthsDiff >= 0 && monthsDiff % intervalMonths === 0;
+}
+
 /**
  * Only Reconciled and Recorded payments count toward settled fee allocations.
  * Needs verification (e.g., screenshot-only uploads) and Reversed do not clear dues.
@@ -66,9 +95,7 @@ export function getStudentNetFee(student) {
  * Summarize payment status for a given student and month key using payment allocations.
  */
 export function getStudentMonthFeeStatus(student, monthKey, payments, dueDay = 10) {
-  const joinedMonth = (student.joinedDate || '2026-04-01').slice(0, 7);
-  const leftMonth = student.leftDate ? student.leftDate.slice(0, 7) : null;
-  if (monthKey < joinedMonth || (leftMonth && monthKey > leftMonth)) {
+  if (!isBillingMonthForStudent(student, monthKey)) {
     return {
       monthKey,
       expected: 0,

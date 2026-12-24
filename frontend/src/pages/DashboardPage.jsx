@@ -158,14 +158,14 @@ export function DashboardPage() {
       key: 'paidDate',
       header: 'Payment Date',
       render: (row) => (
-        <span className="text-slate-600 tabular-nums whitespace-nowrap">
+        <span className="text-slate-500 tabular-nums whitespace-nowrap">
           {formatDate(row.paidDate)}
         </span>
       ),
     },
     {
       key: 'status',
-      header: 'Payment Status',
+      header: 'Status',
       render: (row) => <Badge variant={row.status} />,
     },
   ];
@@ -190,7 +190,7 @@ export function DashboardPage() {
       key: 'pending',
       header: 'Pending Amount',
       render: (row) => (
-        <span className="font-semibold text-red-600 tabular-nums">{formatINR(row.pending)}</span>
+        <span className="font-semibold text-rose-600 tabular-nums">{formatINR(row.pending)}</span>
       ),
     },
     {
@@ -198,7 +198,9 @@ export function DashboardPage() {
       header: 'Due Month',
       render: (row) => (
         <div className="flex items-center gap-2">
-          <span className="text-slate-700 whitespace-nowrap">{formatMonthKey(row.monthKey)}</span>
+          <span className="text-slate-700 whitespace-nowrap font-medium">
+            {formatMonthKey(row.monthKey)}
+          </span>
           <Badge variant={row.status} />
         </div>
       ),
@@ -213,7 +215,7 @@ export function DashboardPage() {
         actions={
           <Link
             to="/add-payment"
-            className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs transition-colors"
+            className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg text-sm font-medium bg-emerald-600 text-white hover:bg-emerald-700 shadow-[0_1px_2px_rgba(5,150,105,0.25)] transition-all"
           >
             <Plus className="w-4 h-4" />
             Add Payment
@@ -306,14 +308,14 @@ export function DashboardPage() {
           {/* Tables: Recent Payments & Upcoming Dues */}
           <section className="grid grid-cols-1 xl:grid-cols-2 gap-6">
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between px-0.5">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">Recent Payments</h2>
+                  <h2 className="text-[15px] font-semibold text-slate-900">Recent Payments</h2>
                   <p className="text-xs text-slate-500">Latest student fee transactions</p>
                 </div>
                 <Link
                   to="/payments"
-                  className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition-colors"
                 >
                   View all →
                 </Link>
@@ -321,6 +323,8 @@ export function DashboardPage() {
               <DataTable
                 columns={recentPaymentsColumns}
                 data={recentPayments}
+                paginate={false}
+                onRowClick={() => navigate('/payments')}
                 emptyState={
                   <EmptyState
                     icon={GraduationCap}
@@ -351,14 +355,14 @@ export function DashboardPage() {
             </div>
 
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between px-0.5">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">Upcoming Dues</h2>
+                  <h2 className="text-[15px] font-semibold text-slate-900">Upcoming Dues</h2>
                   <p className="text-xs text-slate-500">Pending &amp; overdue student installments</p>
                 </div>
                 <Link
                   to="/pending-fees"
-                  className="text-xs font-medium text-red-600 hover:text-red-700"
+                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 transition-colors"
                 >
                   View all →
                 </Link>
@@ -366,6 +370,8 @@ export function DashboardPage() {
               <DataTable
                 columns={upcomingDuesColumns}
                 data={upcomingDues}
+                paginate={false}
+                onRowClick={() => navigate('/pending-fees')}
                 emptyState={
                   <EmptyState
                     icon={AlertCircle}
@@ -377,7 +383,7 @@ export function DashboardPage() {
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">{row.studentName}</span>
-                      <span className="font-semibold text-red-600 tabular-nums">
+                      <span className="font-semibold text-rose-600 tabular-nums">
                         {formatINR(row.pending)}
                       </span>
                     </div>

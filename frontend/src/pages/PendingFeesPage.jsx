@@ -94,7 +94,7 @@ export function PendingFeesPage() {
 
   const handleRecordPayment = (formValues) => {
     const created = recordPayment(
-      { ...formValues, recordedBy: user?.name || 'Staff' },
+      { ...formValues, recordedBy: user?.name || 'Teacher' },
       'manual',
     );
     if (created) {
@@ -181,7 +181,9 @@ export function PendingFeesPage() {
             {formatMonthKey(row.monthKey)}
           </p>
           {row.overdueDays > 0 && (
-            <p className="text-[11px] text-red-600 tabular-nums">{row.overdueDays}d overdue</p>
+            <p className="text-[11px] text-rose-600 font-medium tabular-nums">
+              {row.overdueDays}d overdue
+            </p>
           )}
         </div>
       ),
@@ -208,7 +210,7 @@ export function PendingFeesPage() {
       key: 'pending',
       header: 'Remaining Balance',
       render: (row) => (
-        <span className="font-bold text-red-600 tabular-nums whitespace-nowrap">
+        <span className="font-bold text-rose-600 tabular-nums whitespace-nowrap">
           {formatINR(row.pending)}
         </span>
       ),
@@ -395,7 +397,7 @@ export function PendingFeesPage() {
               </div>
               <div>
                 <span className="text-slate-400 block">Remaining</span>
-                <span className="font-bold text-red-600">{formatINR(row.pending)}</span>
+                <span className="font-bold text-rose-600">{formatINR(row.pending)}</span>
               </div>
             </div>
             <div

@@ -7,7 +7,7 @@ import { MOCK_PAYMENTS } from '../data/mockPayments';
 import { MOCK_SCHEDULES } from '../data/mockSchedules';
 import { MOCK_SCREENSHOTS } from '../data/mockScreenshots';
 import { MOCK_STUDENTS } from '../data/mockStudents';
-import { DEFAULT_CENTRE_SETTINGS, MOCK_USERS } from '../data/mockUsers';
+import { DEFAULT_CENTRE_SETTINGS, SAMPLE_OWNER_TEACHER_ID } from '../data/mockUsers';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
 import { batchService } from '../services/batchService';
@@ -16,39 +16,69 @@ import { reportService } from '../services/reportService';
 import { scheduleService } from '../services/scheduleService';
 import { studentService } from '../services/studentService';
 
-const DATA_STORAGE_KEY = 'cfm_coaching_data_v7';
+const STORAGE_PREFIX = 'cfm_teacher_workspace_v8';
 
-function getDefaultData() {
+function buildEmptyTeacherData(teacher = null) {
+  const teacherName = teacher?.name ? `${teacher.name}'s Classes` : 'Coaching Fee Manager';
   return {
-    users: MOCK_USERS,
-    batches: MOCK_BATCHES,
-    schedules: MOCK_SCHEDULES,
-    students: MOCK_STUDENTS,
-    payments: MOCK_PAYMENTS,
-    screenshots: MOCK_SCREENSHOTS,
-    activities: MOCK_ACTIVITY,
-    settings: DEFAULT_CENTRE_SETTINGS,
+    batches: [],
+    schedules: [],
+    students: [],
+    payments: [],
+    screenshots: [],
+    activities: [],
+    settings: {
+      ...DEFAULT_CENTRE_SETTINGS,
+      centreName: teacherName,
+      email: teacher?.email || '',
+    },
   };
+}
+
+function getDefaultDataForTeacher(teacher = null) {
+  if (!env.useMockData || env.isProduction) {
+    return buildEmptyTeacherData(teacher);
+  }
+  if (teacher?.id === SAMPLE_OWNER_TEACHER_ID) {
+    return {
+      batches: MOCK_BATCHES,
+      schedules: MOCK_SCHEDULES,
+      students: MOCK_STUDENTS,
+      payments: MOCK_PAYMENTS,
+      screenshots: MOCK_SCREENSHOTS,
+      activities: MOCK_ACTIVITY,
+      settings: {
+        ...DEFAULT_CENTRE_SETTINGS,
+        centreName: `${teacher.name}'s Classes`,
+        email: teacher.email || '',
+      },
+    };
+  }
+  return buildEmptyTeacherData(teacher);
+}
+
+function loadTeacherWorkspace(teacher) {
+  const defaults = getDefaultDataForTeacher(teacher);
+  if (!teacher?.id) return defaults;
+  try {
+    const raw = localStorage.getItem(`${STORAGE_PREFIX}_${teacher.id}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.students) && Array.isArray(parsed.batches)) {
+        return { ...defaults, ...parsed };
+      }
+    }
+  } catch {
+    // Fallback to defaults
+  }
+  return defaults;
 }
 
 export function CoachingDataProvider({ children }) {
   const { user, isAuthenticated, accessToken } = useAuth();
   const { addToast } = useToast();
 
-  const [state, setState] = useState(() => {
-    try {
-      const raw = localStorage.getItem(DATA_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.students) && Array.isArray(parsed.batches)) {
-          return { ...getDefaultData(), ...parsed };
-        }
-      }
-    } catch {
-      // Fallback to defaults
-    }
-    return getDefaultData();
-  });
+  const [state, setState] = useState(() => loadTeacherWorkspace(user));
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -69,16 +99,13 @@ export function CoachingDataProvider({ children }) {
       setApiError(null);
 
       try {
-        const canViewPayments =
-          user.role === 'admin' || user.canViewPayments || user.canRecordPayments;
-
         const [batchesRes, studentsRes, paymentsRes, monthlyRes, pendingRes] =
           await Promise.allSettled([
             batchService.fetchBatches(),
             studentService.fetchStudents(),
-            canViewPayments ? feeService.fetchPayments() : Promise.resolve(null),
-            user.role === 'admin' ? reportService.fetchMonthlyReport() : Promise.resolve(null),
-            user.role === 'admin' ? reportService.fetchPendingReport() : Promise.resolve(null),
+            feeService.fetchPayments(),
+            reportService.fetchMonthlyReport(),
+            reportService.fetchPendingReport(),
           ]);
 
         const firstRejection = [batchesRes, studentsRes, paymentsRes, monthlyRes, pendingRes].find(
@@ -138,12 +165,13 @@ export function CoachingDataProvider({ children }) {
   }, [refreshData]);
 
   useEffect(() => {
+    if (!user?.id) return;
     try {
-      localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(`${STORAGE_PREFIX}_${user.id}`, JSON.stringify(state));
     } catch {
       // Ignore quota errors
     }
-  }, [state]);
+  }, [state, user?.id]);
 
   const addStudent = useCallback(
     async (formValues) => {
@@ -379,7 +407,7 @@ export function CoachingDataProvider({ children }) {
         try {
           const reversed = await feeService.reversePaymentWithBackend(
             paymentId,
-            note || 'Reversed by administrator',
+            note || 'Reversed by teacher',
           );
           setState((prev) => ({
             ...prev,
@@ -476,72 +504,6 @@ export function CoachingDataProvider({ children }) {
     }));
   }, []);
 
-  const addTeacher = useCallback((teacherForm) => {
-    setState((prev) => ({
-      ...prev,
-      users: [
-        ...prev.users,
-        {
-          id: `usr-tch-${Date.now()}`,
-          name: teacherForm.name.trim(),
-          email: teacherForm.email.trim().toLowerCase(),
-          phone: teacherForm.phone?.trim() || '—',
-          role: 'teacher', // Public or invite workflow can never assign admin
-          designation: teacherForm.designation?.trim() || 'Subject Faculty',
-          subjects: String(teacherForm.subjects || '')
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-          assignedBatchIds: teacherForm.assignedBatchIds || [],
-          status: 'active',
-          isActive: true,
-          canRecordPayments: Boolean(teacherForm.canRecordPayments),
-          canViewPayments: Boolean(
-            teacherForm.canViewPayments || teacherForm.canRecordPayments,
-          ),
-          inviteStatus: 'invited',
-          joinedDate: '2026-12-16',
-        },
-      ],
-    }));
-  }, []);
-
-  const updateTeacherPermissions = useCallback((userId, patch) => {
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.map((u) => {
-        if (u.id !== userId || u.role === 'admin') return u;
-        const nextRecord =
-          patch.canRecordPayments !== undefined ? patch.canRecordPayments : u.canRecordPayments;
-        const nextView =
-          patch.canViewPayments !== undefined
-            ? patch.canViewPayments || nextRecord
-            : nextRecord || u.canViewPayments;
-        return {
-          ...u,
-          ...patch,
-          canRecordPayments: Boolean(nextRecord),
-          canViewPayments: Boolean(nextView),
-        };
-      }),
-    }));
-  }, []);
-
-  const toggleUserStatus = useCallback((userId) => {
-    setState((prev) => ({
-      ...prev,
-      users: prev.users.map((u) => {
-        if (u.id !== userId || u.role === 'admin') return u;
-        const nextActive = u.status !== 'active';
-        return {
-          ...u,
-          status: nextActive ? 'active' : 'inactive',
-          isActive: nextActive,
-        };
-      }),
-    }));
-  }, []);
-
   const updateSettings = useCallback((patch) => {
     setState((prev) => ({
       ...prev,
@@ -550,14 +512,16 @@ export function CoachingDataProvider({ children }) {
   }, []);
 
   const resetDemoData = useCallback(() => {
-    const defaults = getDefaultData();
+    const defaults = getDefaultDataForTeacher(user);
     setState(defaults);
-    try {
-      localStorage.setItem(DATA_STORAGE_KEY, JSON.stringify(defaults));
-    } catch {
-      // Ignore storage error
+    if (user?.id) {
+      try {
+        localStorage.setItem(`${STORAGE_PREFIX}_${user.id}`, JSON.stringify(defaults));
+      } catch {
+        // Ignore storage error
+      }
     }
-  }, []);
+  }, [user]);
 
   return (
     <CoachingDataContext.Provider
@@ -584,9 +548,6 @@ export function CoachingDataProvider({ children }) {
         updateScreenshotExtraction,
         verifyScreenshotAndPostPayment,
         rejectScreenshot,
-        addTeacher,
-        updateTeacherPermissions,
-        toggleUserStatus,
         updateSettings,
         resetDemoData,
       }}

@@ -44,21 +44,21 @@ export function BatchStudentsDrawer({
       <div className="space-y-6">
         {/* Batch Quick Summary */}
         <div className="grid grid-cols-3 gap-3">
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-            <p className="text-[11px] text-slate-500">Assigned Students</p>
-            <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+          <div className="p-3.5 rounded-xl bg-white border border-slate-200/85">
+            <p className="text-[11px] font-medium text-slate-500">Assigned</p>
+            <p className="text-lg font-bold font-display text-slate-900 tabular-nums mt-0.5">
               {assignedStudents.length}
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-            <p className="text-[11px] text-slate-500">Seat Capacity</p>
-            <p className="text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+          <div className="p-3.5 rounded-xl bg-white border border-slate-200/85">
+            <p className="text-[11px] font-medium text-slate-500">Capacity</p>
+            <p className="text-lg font-bold font-display text-slate-900 tabular-nums mt-0.5">
               {batch.capacity}
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-            <p className="text-[11px] text-emerald-700">Monthly Fee</p>
-            <p className="text-lg font-bold text-emerald-700 tabular-nums mt-0.5">
+          <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/85">
+            <p className="text-[11px] font-medium text-emerald-700">Fee Rate</p>
+            <p className="text-lg font-bold font-display text-emerald-700 tabular-nums mt-0.5">
               {formatINR(batch.monthlyFee)}
             </p>
           </div>
@@ -78,7 +78,7 @@ export function BatchStudentsDrawer({
                 <select
                   value={selectedCandidate}
                   onChange={(e) => setCandidateId(e.target.value)}
-                  className="flex-1 h-9 px-3 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-slate-900"
+                  className="flex-1 h-9 px-3 text-xs rounded-lg border border-slate-200/90 bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
                 >
                   {assignableStudents.map((s) => {
                     const currentBatch = batches.find((b) => b.id === s.batchId);
@@ -139,7 +139,7 @@ export function BatchStudentsDrawer({
                             onAssignOrMoveStudent(student.id, e.target.value);
                           }
                         }}
-                        className="h-8 px-2.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:border-slate-900"
+                        className="h-8 px-2.5 text-xs rounded-lg border border-slate-200/90 bg-slate-50 focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
                       >
                         <option value={batch.id}>{batch.name} (Current)</option>
                         {otherBatches.map((target) => (

@@ -33,7 +33,7 @@ export function PaymentsPage() {
   const outletContext = useOutletContext();
   const headerSearch = String(outletContext?.searchQuery || '');
 
-  const { isAdmin } = usePermissions();
+  const { canRecordPayments } = usePermissions();
   const { payments, students, batches, settings, updatePaymentStatus } = useCoachingData();
   const { addToast } = useToast();
 
@@ -205,7 +205,7 @@ export function PaymentsPage() {
       render: (row) => (
         <span
           className={`font-semibold tabular-nums whitespace-nowrap ${
-            row.status === 'reversed' ? 'text-red-600 line-through' : 'text-emerald-700'
+            row.status === 'reversed' ? 'text-rose-600 line-through' : 'text-emerald-700'
           }`}
         >
           {formatINR(row.amount)}
@@ -354,12 +354,12 @@ export function PaymentsPage() {
 
       {/* Student Complete Payment History Banner (when active) */}
       {historyStudent && (
-        <div className="p-4 rounded-xl bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-gradient-to-r from-[#0b1120] to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-slate-800 shadow-sm">
           <div>
-            <p className="text-xs text-slate-300 uppercase tracking-wider font-medium">
+            <p className="text-[11px] text-indigo-300 uppercase tracking-wider font-semibold">
               Complete Payment History
             </p>
-            <p className="text-base font-semibold mt-0.5">
+            <p className="text-base font-semibold font-display mt-0.5">
               {historyStudent.name} ({historyStudent.rollNo}) · Class {historyStudent.classLevel}
             </p>
           </div>
@@ -428,7 +428,7 @@ export function PaymentsPage() {
             aria-label="Filter by payment date"
             value={paymentDateFilter}
             onChange={(e) => setPaymentDateFilter(e.target.value)}
-            className="h-9 px-3 text-sm bg-white border border-slate-300 rounded-lg text-slate-700 tabular-nums focus:outline-none focus:border-slate-900"
+            className="h-9 px-3 text-[13px] bg-white border border-slate-200/90 rounded-lg text-slate-700 tabular-nums transition-all focus:outline-none focus:ring-3 focus:ring-indigo-500/12 focus:border-indigo-500"
           />
           {hasActiveFilters && (
             <Button size="sm" variant="ghost" onClick={handleResetFilters}>
@@ -474,7 +474,7 @@ export function PaymentsPage() {
               </span>
               <span
                 className={`font-bold ${
-                  row.status === 'reversed' ? 'text-red-600 line-through' : 'text-emerald-700'
+                  row.status === 'reversed' ? 'text-rose-600 line-through' : 'text-emerald-700'
                 }`}
               >
                 {formatINR(row.amount)}
@@ -521,7 +521,7 @@ export function PaymentsPage() {
         batch={selectedPayment ? batchMap.get(selectedPayment.batchId) : null}
         allPayments={payments}
         dueDay={settings.monthlyDueDay}
-        isAdmin={isAdmin}
+        canManagePayments={canRecordPayments}
         onClose={() => setSelectedPaymentId(null)}
         onOpenScreenshot={(pay) => setScreenshotPaymentId(pay.id)}
         onUpdateStatus={handleUpdateStatus}
