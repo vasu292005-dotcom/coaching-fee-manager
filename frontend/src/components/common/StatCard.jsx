@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { NumberOdometer } from './NumberOdometer';
 
 const TONE_STYLES = {
   success: {
@@ -63,7 +64,7 @@ export function StatCard({
       <p
         className={`mt-2.5 text-2xl sm:text-[26px] font-bold font-display tracking-[-0.03em] tabular-nums truncate ${styles.valueText}`}
       >
-        {value}
+        <NumberOdometer value={value} />
       </p>
 
       {(subtext || trend) && (

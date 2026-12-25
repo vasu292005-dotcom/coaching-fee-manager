@@ -1,4 +1,5 @@
 import copy
+import json
 import os
 import unittest
 from datetime import date
@@ -46,6 +47,7 @@ class PaymentWorkflowIntegrationTests(unittest.TestCase):
         self._orig_payments = copy.deepcopy(mock_store.PAYMENTS)
         self._orig_allocs = copy.deepcopy(mock_store.PAYMENT_ALLOCATIONS)
         self._orig_audits = copy.deepcopy(mock_store.AUDIT_LOGS)
+        self._orig_uploads = copy.deepcopy(mock_store.UPLOADS)
 
         self.student_uuid = "stu-e2e-rohan"
         mock_store.STUDENTS.append(
@@ -83,6 +85,7 @@ class PaymentWorkflowIntegrationTests(unittest.TestCase):
         mock_store.PAYMENTS[:] = self._orig_payments
         mock_store.PAYMENT_ALLOCATIONS[:] = self._orig_allocs
         mock_store.AUDIT_LOGS[:] = self._orig_audits
+        mock_store.UPLOADS[:] = self._orig_uploads
         get_settings.cache_clear()
 
     def test_complete_payment_workflow_end_to_end(self) -> None:
@@ -253,6 +256,80 @@ class PaymentWorkflowIntegrationTests(unittest.TestCase):
             headers=self.teacher_a_headers,
         ).json()
         self.assertEqual(obligations_post_rev["total_outstanding"], 9000)
+
+    def test_duplicate_screenshot_and_rescreenshot_detected(self) -> None:
+        with patch.dict(os.environ, {"FEATURE_AI_EXTRACTION": "false", "FEATURE_DUPLICATE_SCREENSHOT_GUARD": "true"}):
+            get_settings.cache_clear()
+            png_bytes = _make_png_bytes()
+            original_fp = {
+                "fullDHash": "abcdef0123456789",
+                "centerDHash": "1122334455667788",
+                "tightDHash": "8877665544332211",
+            }
+            res_1 = self.client.post(
+                "/api/analyze-screenshot",
+                headers=self.teacher_a_headers,
+                files={"file": ("receipt_orig.png", png_bytes, "image/png")},
+                data={"image_fingerprint": json.dumps(original_fp)},
+            )
+            self.assertEqual(res_1.status_code, 200)
+            d1 = res_1.json()
+            self.assertFalse(d1["duplicate_screenshot"])
+
+            confirm_1 = self.client.post(
+                "/api/payments/confirm",
+                headers=self.teacher_a_headers,
+                json={
+                    "student_id": self.student_uuid,
+                    "allocations": [{"fee_month": "2026-10", "allocated_amount": 3000}],
+                    "amount": 3000,
+                    "transaction_id": "634900001111",
+                    "transaction_date": "2026-10-12",
+                    "sender_name": "Suresh Deshmukh",
+                    "payment_method": "UPI",
+                    "payment_status": "needs_verification",
+                    "screenshot_path": d1["screenshot_path"],
+                    "upload_id": d1["upload_id"],
+                },
+            )
+            self.assertEqual(confirm_1.status_code, 201)
+
+            # Re-capturing a screenshot of the previously submitted screenshot (different bytes, 1-bit perceptual drift)
+            recaptured_bytes = png_bytes + b"\x00recaptured"
+            near_fp = {
+                "fullDHash": "9999999999999999",
+                "centerDHash": "1122334455667789",  # 1 bit Hamming distance from original centerDHash
+                "tightDHash": "8877665544332211",
+            }
+            res_2 = self.client.post(
+                "/api/analyze-screenshot",
+                headers=self.teacher_a_headers,
+                files={"file": ("screenshot_of_ss.png", recaptured_bytes, "image/png")},
+                data={"image_fingerprint": json.dumps(near_fp)},
+            )
+            self.assertEqual(res_2.status_code, 200)
+            d2 = res_2.json()
+            self.assertTrue(d2["duplicate_screenshot"])
+            self.assertIsNotNone(d2["duplicate_screenshot_reason"])
+
+            # Attempting to force-confirm that duplicate screenshot with a different UTR is still rejected (409)
+            confirm_2 = self.client.post(
+                "/api/payments/confirm",
+                headers=self.teacher_a_headers,
+                json={
+                    "student_id": self.student_uuid,
+                    "allocations": [{"fee_month": "2026-11", "allocated_amount": 3000}],
+                    "amount": 3000,
+                    "transaction_id": "634900009999",
+                    "transaction_date": "2026-11-12",
+                    "sender_name": "Suresh Deshmukh",
+                    "payment_method": "UPI",
+                    "payment_status": "needs_verification",
+                    "screenshot_path": d2["screenshot_path"],
+                    "upload_id": d2["upload_id"],
+                },
+            )
+            self.assertEqual(confirm_2.status_code, 409)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,15 @@
 import { Bell, CheckCircle2, Command, LogOut, Menu, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { env } from '../../config/env';
 import { SIDEBAR_NAV_ITEMS } from '../../config/navigation';
 import { useAuth } from '../../hooks/useAuth';
+import { useFeatureFlags } from '../../hooks/useFeatureFlags';
+import { toMailtoHref } from '../../utils/validators';
+import { AppLogo } from '../common/AppLogo';
 import { Badge } from '../common/Badge';
 import { SearchBar } from '../common/SearchBar';
+import { ThemeToggle } from '../common/ThemeToggle';
 
 export function Header({
   onOpenMobileMenu,
@@ -14,6 +18,7 @@ export function Header({
   onSearchChange,
 }) {
   const { user, logout } = useAuth();
+  const { flags } = useFeatureFlags();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -59,18 +64,28 @@ export function Header({
         </button>
 
         <div className="hidden sm:flex items-center gap-2 text-xs min-w-0">
-          <span className="font-medium text-stone-400 truncate max-w-[160px]">
+          <Link
+            to="/dashboard"
+            className="font-medium text-stone-600 hover:text-[#111214] truncate max-w-[160px] transition-colors"
+          >
             {env.appName}
-          </span>
-          <span className="text-stone-300">/</span>
+          </Link>
+          <span className="text-stone-400" aria-hidden="true">/</span>
           <span className="font-semibold text-[#111214] truncate">
             {currentNav?.label || 'Workspace'}
           </span>
         </div>
 
-        <span className="sm:hidden text-sm font-semibold font-display text-[#111214] truncate">
-          {currentNav?.label || env.appName}
-        </span>
+        <Link
+          to="/dashboard"
+          className="lg:hidden inline-flex items-center gap-2 min-w-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111214]"
+          aria-label="Go to Dashboard"
+        >
+          <AppLogo size="sm" />
+          <span className="sm:hidden text-sm font-semibold font-display text-[#111214] truncate">
+            {currentNav?.label || env.appName}
+          </span>
+        </Link>
       </div>
 
       {/* Center: Global Filter Bar + Quick Command Trigger */}
@@ -95,8 +110,18 @@ export function Header({
         )}
       </div>
 
-      {/* Right: Notifications & Logged-in Teacher Profile */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      {/* Right: Staging Tag, Theme Wipe Toggle, Notifications & Logged-in Teacher Profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {env.isStaging && (
+          <span
+            className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300"
+            title="Staging Preview Environment"
+          >
+            Staging
+          </span>
+        )}
+        {flags.darkModeWipe && <ThemeToggle />}
+
         <div className="relative" ref={bellRef}>
           <button
             type="button"
@@ -142,10 +167,19 @@ export function Header({
             <p className="text-xs font-semibold text-[#111214] truncate max-w-[140px]">
               {user?.name || 'Teacher'}
             </p>
-            <div className="mt-0.5">
+            <div className="mt-0.5 flex items-center gap-1.5">
               <Badge variant="teacher" showDot={false} className="text-[10px] py-0 px-1.5">
                 Teacher
               </Badge>
+              {user?.email && (
+                <a
+                  href={toMailtoHref(user.email)}
+                  className="text-[11px] text-stone-600 hover:text-[#111214] underline underline-offset-2 truncate max-w-[140px]"
+                  title={`Email ${user.email}`}
+                >
+                  {user.email}
+                </a>
+              )}
             </div>
           </div>
           <button

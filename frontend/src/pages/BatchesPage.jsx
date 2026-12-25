@@ -7,6 +7,7 @@ import { BatchStudentsDrawer } from '../components/batches/BatchStudentsDrawer';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card, CardHeader } from '../components/common/Card';
+import { CollapseItem } from '../components/common/CollapseItem';
 import { EmptyState } from '../components/common/EmptyState';
 import { FilterBar } from '../components/common/FilterBar';
 import { MetricStrip } from '../components/common/MetricStrip';
@@ -18,6 +19,7 @@ import { useDebounce } from '../hooks/useDebounce';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../hooks/useToast';
 import { buildTimingSummary } from '../services/batchService';
+import { buildClassFilterOptions } from '../utils/classLevels';
 
 export function BatchesPage() {
   const outletContext = useOutletContext();
@@ -31,6 +33,7 @@ export function BatchesPage() {
     addBatch,
     updateBatch,
     deleteBatch,
+    restoreBatchSnapshot,
     assignStudentToBatch,
   } = useCoachingData();
   const { addToast } = useToast();
@@ -40,6 +43,7 @@ export function BatchesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBatch, setEditingBatch] = useState(null);
   const [viewingBatchId, setViewingBatchId] = useState(null);
+  const [collapsingBatchIds, setCollapsingBatchIds] = useState(() => new Set());
 
   const effectiveSearch = (search || headerSearch).trim();
   const debouncedSearch = useDebounce(effectiveSearch, 180);
@@ -49,7 +53,7 @@ export function BatchesPage() {
     batches.forEach((b) => {
       const assigned = students.filter((s) => s.batchId === b.id);
       const active = assigned.filter((s) => s.status === 'active');
-      map.set(b.id, { assigned: assigned.length, active: active.length });
+      map.set(b.id, { assigned: assigned.length, active: active.length, list: assigned });
     });
     return map;
   }, [batches, students]);
@@ -78,6 +82,11 @@ export function BatchesPage() {
       return true;
     });
   }, [batches, classFilter, debouncedSearch]);
+
+  const classFilterOptions = useMemo(
+    () => buildClassFilterOptions(students, batches, { allLabel: 'All Classes' }),
+    [students, batches],
+  );
 
   const viewingBatch = batches.find((b) => b.id === viewingBatchId) || null;
 
@@ -118,6 +127,7 @@ export function BatchesPage() {
   };
 
   const handleDeleteBatch = async (batch) => {
+    const snapshot = { ...batch };
     const counts = batchCounts.get(batch.id) || { assigned: 0 };
     if (counts.assigned > 0) {
       addToast({
@@ -128,6 +138,14 @@ export function BatchesPage() {
       return;
     }
 
+    setCollapsingBatchIds((prev) => {
+      const next = new Set(prev);
+      next.add(batch.id);
+      return next;
+    });
+
+    await new Promise((resolve) => window.setTimeout(resolve, 240));
+
     try {
       const removed = await deleteBatch(batch.id);
       if (removed) {
@@ -136,6 +154,25 @@ export function BatchesPage() {
           type: 'info',
           title: 'Batch deleted',
           message: `${batch.name} (${batch.batchCode}) removed.`,
+          action: {
+            label: 'Undo',
+            onClick: async () => {
+              try {
+                await restoreBatchSnapshot(snapshot);
+                addToast({
+                  type: 'success',
+                  title: 'Batch restored',
+                  message: `${snapshot.name} (${snapshot.batchCode}) restored.`,
+                });
+              } catch (restoreErr) {
+                addToast({
+                  type: 'error',
+                  title: 'Undo failed',
+                  message: restoreErr?.message || 'Unable to restore batch.',
+                });
+              }
+            },
+          },
         });
       }
     } catch (err) {
@@ -144,11 +181,19 @@ export function BatchesPage() {
         title: 'Unable to delete batch',
         message: err?.message || 'The server rejected deleting this batch.',
       });
+    } finally {
+      setCollapsingBatchIds((prev) => {
+        const next = new Set(prev);
+        next.delete(batch.id);
+        return next;
+      });
     }
   };
 
   const handleAssignOrMoveStudent = async (studentId, targetBatchId) => {
     const student = students.find((s) => s.id === studentId);
+    const previousBatchId = student?.batchId;
+    const previousBatch = batches.find((b) => b.id === previousBatchId);
     const targetBatch = batches.find((b) => b.id === targetBatchId);
     try {
       await assignStudentToBatch(studentId, targetBatchId);
@@ -156,6 +201,28 @@ export function BatchesPage() {
         type: 'success',
         title: 'Batch updated',
         message: `${student?.name || 'Student'} assigned to ${targetBatch?.name || 'batch'}.`,
+        action:
+          previousBatchId && previousBatchId !== targetBatchId
+            ? {
+                label: 'Undo',
+                onClick: async () => {
+                  try {
+                    await assignStudentToBatch(studentId, previousBatchId);
+                    addToast({
+                      type: 'info',
+                      title: 'Batch move undone',
+                      message: `${student?.name || 'Student'} moved back to ${previousBatch?.name || 'previous batch'}.`,
+                    });
+                  } catch (undoErr) {
+                    addToast({
+                      type: 'error',
+                      title: 'Undo failed',
+                      message: undoErr?.message || 'Could not revert batch change.',
+                    });
+                  }
+                },
+              }
+            : null,
       });
     } catch (err) {
       addToast({
@@ -252,12 +319,8 @@ export function BatchesPage() {
 
       {/* Segmented Class Filter + Search */}
       <FilterBar>
-        <div className="inline-flex p-1 rounded-xl bg-[#f3f3f0] border border-[#e6e5e0] shrink-0">
-          {[
-            { value: 'all', label: 'All Classes' },
-            { value: '11th', label: 'Class 11th' },
-            { value: '12th', label: 'Class 12th' },
-          ].map((opt) => (
+        <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#f3f3f0] border border-[#e6e5e0] shrink-0">
+          {classFilterOptions.map((opt) => (
             <button
               key={opt.value}
               type="button"
@@ -290,24 +353,26 @@ export function BatchesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredBatches.map((batch) => {
-            const counts = batchCounts.get(batch.id) || { assigned: 0, active: 0 };
+            const counts = batchCounts.get(batch.id) || { assigned: 0, active: 0, list: [] };
             const leadName = user?.name || 'Teacher';
 
             return (
-              <BatchCard
-                key={batch.id}
-                batch={batch}
-                assignedStudentsCount={counts.assigned}
-                activeStudentsCount={counts.active}
-                leadTeacherName={leadName}
-                canManage={canManageBatches}
-                onViewStudents={(target) => setViewingBatchId(target.id)}
-                onEdit={(target) => {
-                  setEditingBatch(target);
-                  setModalOpen(true);
-                }}
-                onDelete={handleDeleteBatch}
-              />
+              <CollapseItem key={batch.id} collapsed={collapsingBatchIds.has(batch.id)}>
+                <BatchCard
+                  batch={batch}
+                  assignedStudents={counts.list}
+                  assignedStudentsCount={counts.assigned}
+                  activeStudentsCount={counts.active}
+                  leadTeacherName={leadName}
+                  canManage={canManageBatches}
+                  onViewStudents={(target) => setViewingBatchId(target.id)}
+                  onEdit={(target) => {
+                    setEditingBatch(target);
+                    setModalOpen(true);
+                  }}
+                  onDelete={handleDeleteBatch}
+                />
+              </CollapseItem>
             );
           })}
         </div>

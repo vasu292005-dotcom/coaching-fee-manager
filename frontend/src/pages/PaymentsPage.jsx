@@ -22,6 +22,7 @@ import { useCoachingData } from '../hooks/useCoachingData';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../hooks/useToast';
+import { buildClassFilterOptions } from '../utils/classLevels';
 import { formatINR } from '../utils/currency';
 import { formatDate, formatMonthKey } from '../utils/date';
 import { ACTIVE_SESSION_MONTHS } from '../utils/feeCalculator';
@@ -131,12 +132,44 @@ export function PaymentsPage() {
   const historyStudent = historyStudentId ? studentMap.get(historyStudentId) : null;
 
   const handleUpdateStatus = async (paymentId, nextStatus, note) => {
+    const existing = payments.find((p) => p.id === paymentId);
+    const previousStatus = existing?.status;
     try {
       await updatePaymentStatus(paymentId, nextStatus, note);
+      const canUndo =
+        previousStatus &&
+        previousStatus !== nextStatus &&
+        nextStatus !== 'reversed' &&
+        previousStatus !== 'reversed';
       addToast({
         type: nextStatus === 'reversed' ? 'info' : 'success',
         title: `Payment marked ${nextStatus.replace('_', ' ')}`,
         message: note,
+        action: canUndo
+          ? {
+              label: 'Undo',
+              onClick: async () => {
+                try {
+                  await updatePaymentStatus(
+                    paymentId,
+                    previousStatus,
+                    `Reverted back to ${previousStatus.replace('_', ' ')}`,
+                  );
+                  addToast({
+                    type: 'info',
+                    title: 'Payment status restored',
+                    message: `Returned to ${previousStatus.replace('_', ' ')}.`,
+                  });
+                } catch (undoErr) {
+                  addToast({
+                    type: 'error',
+                    title: 'Undo failed',
+                    message: undoErr?.message || 'Unable to revert status.',
+                  });
+                }
+              },
+            }
+          : null,
       });
     } catch (err) {
       addToast({
@@ -155,6 +188,11 @@ export function PaymentsPage() {
     setMonthFilter('all');
     setStatusFilter('all');
     setHistoryStudentId('');
+    addToast({
+      type: 'info',
+      title: 'Payment filters cleared',
+      message: 'Showing all recorded transactions.',
+    });
   };
 
   const hasActiveFilters =
@@ -384,11 +422,7 @@ export function PaymentsPage() {
           label="Filter by Class"
           value={classFilter}
           onChange={setClassFilter}
-          options={[
-            { value: 'all', label: 'All Classes' },
-            { value: '11th', label: 'Class 11th' },
-            { value: '12th', label: 'Class 12th' },
-          ]}
+          options={buildClassFilterOptions(students, batches, { allLabel: 'All Classes' })}
         />
         <SelectFilter
           label="Filter by Batch"
@@ -441,6 +475,24 @@ export function PaymentsPage() {
         columns={columns}
         data={filteredPayments}
         onRowClick={(row) => setSelectedPaymentId(row.id)}
+        mobileSwipeActions={(row) => [
+          ...(row.screenshotUrl
+            ? [
+                {
+                  label: 'Receipt',
+                  icon: FileImage,
+                  tone: 'ink',
+                  onClick: () => setScreenshotPaymentId(row.id),
+                },
+              ]
+            : []),
+          {
+            label: 'Details',
+            icon: Eye,
+            tone: 'success',
+            onClick: () => setSelectedPaymentId(row.id),
+          },
+        ]}
         emptyState={
           <EmptyState
             icon={CreditCard}

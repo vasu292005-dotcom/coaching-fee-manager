@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Optional
-from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from app.auth import AuthenticatedTeacher, get_current_teacher
 from app.schemas import (
     ClassLevel,
@@ -74,9 +74,14 @@ async def suggest_payment_allocation(
 @router.post("/analyze-screenshot", response_model=ScreenshotAnalysisResponse)
 async def analyze_screenshot(
     file: UploadFile = File(...),
+    image_fingerprint: Optional[str] = Form(default=None),
     current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
 ) -> ScreenshotAnalysisResponse:
-    return await screenshot_service.analyze_screenshot(file, current_teacher)
+    return await screenshot_service.analyze_screenshot(
+        file,
+        current_teacher,
+        raw_fingerprint_json=image_fingerprint,
+    )
 
 
 @router.get("/screenshots/signed-url", response_model=SignedUrlResponse)

@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CheckCircle2, GraduationCap, KeyRound, Mail, RefreshCw } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { ArrowLeft, GraduationCap, KeyRound, Mail, RefreshCw } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { AppLogo } from '../components/common/AppLogo';
 import { Button } from '../components/common/Button';
+import { CheckmarkDraw } from '../components/common/CheckmarkDraw';
+import { DepthCarousel } from '../components/common/DepthCarousel';
+import { TextDecode } from '../components/common/TextDecode';
+import { ThemeToggle } from '../components/common/ThemeToggle';
 import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import { useToast } from '../hooks/useToast';
@@ -17,6 +22,7 @@ export function LoginPage() {
   const [step, setStep] = useState('email'); // 'email' | 'otp'
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [otp, setOtp] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState('');
@@ -37,6 +43,10 @@ export function LoginPage() {
     e.preventDefault();
     setError('');
     setInfoMessage('');
+    if (!acceptedPolicies) {
+      setError('Please accept the Privacy Policy and Terms of Service before requesting an OTP.');
+      return;
+    }
     setSubmitting(true);
     try {
       const res = await sendOtp({ email, fullName });
@@ -116,70 +126,108 @@ export function LoginPage() {
           }}
         />
 
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-white text-[#111214] font-bold font-display text-xs flex items-center justify-center shadow-sm">
-            CF
-          </div>
+        <Link
+          to="/login"
+          className="relative z-10 inline-flex items-center gap-3 w-fit rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+        >
+          <AppLogo size="lg" className="ring-white/20" />
           <div>
             <p className="text-sm font-semibold font-display text-white tracking-[-0.01em]">
               {env.appName}
             </p>
             <p className="text-xs text-stone-400">Class 11th &amp; 12th Coaching Ledger</p>
           </div>
-        </div>
+        </Link>
 
-        <div className="relative z-10 space-y-7 my-10">
+        <div className="relative z-10 space-y-6 my-8">
           <div>
             <p className="text-[11px] font-mono uppercase tracking-[0.12em] text-emerald-400">
-              Fee Ledger · Built for Educators
+              <TextDecode text="Fee Ledger · Built for Educators" durationMs={420} />
             </p>
             <h1 className="mt-3 text-3xl xl:text-[34px] font-bold font-display text-white tracking-[-0.03em] leading-[1.14]">
               Every student installment, batch, and UPI receipt in one calm ledger.
             </h1>
           </div>
 
-          {/* Handcrafted Product Snapshot Visual (No generic bullet boxes) */}
-          <div className="rounded-2xl bg-[#16191e] border border-white/10 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between text-xs border-b border-white/[0.08] pb-3">
-              <div>
-                <p className="text-stone-400 text-[11px]">December Collection</p>
-                <p className="text-lg font-bold font-display text-white tabular-nums mt-0.5">
-                  ₹1,42,500
-                </p>
-              </div>
-              <span className="px-2 py-1 rounded-md bg-emerald-500/15 text-emerald-300 text-[11px] font-medium ring-1 ring-emerald-500/25">
-                94% settled
-              </span>
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              {[
-                { name: 'Aarav Kulkarni', batch: 'Batch 12A · MWF', amt: '₹4,500', tag: 'Reconciled' },
-                { name: 'Ananya Verma', batch: 'Batch 11A · Quarterly', amt: '₹13,500', tag: 'UPI Matched' },
-                { name: 'Kabir Mehta', batch: 'Batch 12B · TTS', amt: '₹4,500', tag: 'Pending' },
-              ].map((row) => (
-                <div
-                  key={row.name}
-                  className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05]"
-                >
+          {/* 3D Depth Carousel Showcase */}
+          <DepthCarousel
+            variant="dark"
+            ariaLabel="Coaching Fee Manager highlights"
+            items={[
+              {
+                id: 'slide-ledger',
+                title: 'December Collection',
+                metric: '₹1,42,500',
+                badge: '94% settled',
+                rows: [
+                  { name: 'Aarav Kulkarni', sub: 'Batch 12A · MWF', amt: '₹4,500', tag: 'Reconciled' },
+                  { name: 'Ananya Verma', sub: 'Batch 11A · Quarterly', amt: '₹13,500', tag: 'UPI Matched' },
+                  { name: 'Kabir Mehta', sub: 'Batch 12B · TTS', amt: '₹4,500', tag: 'Pending' },
+                ],
+              },
+              {
+                id: 'slide-ai',
+                title: 'WhatsApp Receipt AI',
+                metric: '96% match',
+                badge: 'UTR Checked',
+                rows: [
+                  { name: 'Student Match', sub: 'Fuzzy + Class + Batch', amt: 'Verified', tag: 'Matched' },
+                  { name: 'Multi-Month', sub: 'Nov + Dec Allocation', amt: '₹9,000', tag: 'Allocated' },
+                  { name: 'Duplicate UTR', sub: 'Auto-Guard Active', amt: '0 conflicts', tag: 'Protected' },
+                ],
+              },
+              {
+                id: 'slide-reports',
+                title: 'Teacher Isolation',
+                metric: 'RLS Scoped',
+                badge: 'Private Ledger',
+                rows: [
+                  { name: 'Batches & Schedules', sub: 'Independent fee rules', amt: 'Class 11–12', tag: 'Isolated' },
+                  { name: 'Storage Bucket', sub: 'Signed URL screenshots', amt: '5 MB max', tag: 'Encrypted' },
+                  { name: 'Reports & CSV', sub: '7 live financial views', amt: '1-click', tag: 'Ready' },
+                ],
+              },
+            ]}
+            renderItem={(slide) => (
+              <div className="rounded-2xl bg-[#16191e] border border-white/10 p-5 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between text-xs border-b border-white/[0.08] pb-3">
                   <div>
-                    <p className="font-medium text-stone-100">{row.name}</p>
-                    <p className="text-[11px] text-stone-500">{row.batch}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-mono font-semibold text-stone-100 tabular-nums">{row.amt}</p>
-                    <p
-                      className={`text-[10px] ${
-                        row.tag === 'Pending' ? 'text-rose-400' : 'text-emerald-400'
-                      }`}
-                    >
-                      {row.tag}
+                    <p className="text-stone-400 text-[11px]">{slide.title}</p>
+                    <p className="text-lg font-bold font-display text-white tabular-nums mt-0.5">
+                      {slide.metric}
                     </p>
                   </div>
+                  <span className="px-2 py-1 rounded-md bg-emerald-500/15 text-emerald-300 text-[11px] font-medium ring-1 ring-emerald-500/25">
+                    {slide.badge}
+                  </span>
                 </div>
-              ))}
-            </div>
-          </div>
+
+                <div className="space-y-2 text-xs">
+                  {slide.rows.map((row) => (
+                    <div
+                      key={row.name}
+                      className="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-white/[0.03] border border-white/[0.05]"
+                    >
+                      <div className="min-w-0 pr-2">
+                        <p className="font-medium text-stone-100 truncate">{row.name}</p>
+                        <p className="text-[11px] text-stone-500 truncate">{row.sub}</p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-mono font-semibold text-stone-100 tabular-nums">{row.amt}</p>
+                        <p
+                          className={`text-[10px] ${
+                            row.tag === 'Pending' ? 'text-rose-400' : 'text-emerald-400'
+                          }`}
+                        >
+                          {row.tag}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          />
         </div>
 
         <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-stone-500 pt-5 border-t border-white/[0.08]">
@@ -189,15 +237,22 @@ export function LoginPage() {
       </aside>
 
       {/* Right Editorial Auth Column */}
-      <main className="lg:col-span-7 flex flex-col justify-center py-10 px-4 sm:px-8">
+      <main className="lg:col-span-7 relative flex flex-col justify-center py-10 px-4 sm:px-8">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div className="max-w-[420px] w-full mx-auto">
           <div className="lg:hidden text-center mb-7">
-            <div className="w-10 h-10 rounded-xl bg-[#111214] text-white font-bold font-display text-sm flex items-center justify-center mx-auto shadow-xs">
-              CF
-            </div>
-            <h1 className="mt-3 text-xl font-bold font-display text-[#111214] tracking-[-0.02em]">
-              {env.appName}
-            </h1>
+            <Link
+              to="/login"
+              className="inline-block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111214]"
+              aria-label={env.appName}
+            >
+              <AppLogo size="xl" className="mx-auto shadow-sm" />
+              <h1 className="mt-3 text-xl font-bold font-display text-[#111214] tracking-[-0.02em]">
+                {env.appName}
+              </h1>
+            </Link>
             <p className="text-xs text-stone-500 mt-0.5">
               Teacher Portal · Class 11th &amp; 12th Coaching
             </p>
@@ -228,7 +283,7 @@ export function LoginPage() {
 
             {infoMessage && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <CheckmarkDraw size={18} className="text-emerald-700 mt-0.5" />
                 <span className="leading-relaxed">{infoMessage}</span>
               </div>
             )}
@@ -236,37 +291,65 @@ export function LoginPage() {
             {step === 'email' ? (
               <form onSubmit={handleSendOtp} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1.5">
+                  <label htmlFor="login-email" className="block text-xs font-medium text-stone-700 mb-1.5">
                     Teacher Email Address
                   </label>
                   <div className="relative">
-                    <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Mail className="w-4 h-4 text-stone-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                     <input
+                      id="login-email"
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full h-10 pl-10 pr-3.5 text-sm rounded-xl border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white text-[#111214] placeholder:text-stone-400 transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
+                      className="w-full h-10 pl-10 pr-3.5 text-sm rounded-xl border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white text-[#111214] placeholder:text-stone-500 transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/10 focus:border-[#111214]"
                       placeholder="teacher@example.com"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-stone-700 mb-1.5">
+                  <label htmlFor="login-full-name" className="block text-xs font-medium text-stone-700 mb-1.5">
                     Full Name{' '}
-                    <span className="text-stone-400 font-normal">
+                    <span className="text-stone-600 font-normal">
                       (optional for returning teachers)
                     </span>
                   </label>
                   <input
+                    id="login-full-name"
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full h-10 px-3.5 text-sm rounded-xl border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white text-[#111214] placeholder:text-stone-400 transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
+                    className="w-full h-10 px-3.5 text-sm rounded-xl border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white text-[#111214] placeholder:text-stone-500 transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/10 focus:border-[#111214]"
                     placeholder="e.g., Dr. Meera Iyer"
                   />
                 </div>
+
+                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#fafaf8] border border-[#e6e5e0] text-xs text-stone-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={acceptedPolicies}
+                    onChange={(e) => setAcceptedPolicies(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-stone-400 text-[#111214] focus:ring-2 focus:ring-[#111214] shrink-0"
+                  />
+                  <span className="leading-relaxed">
+                    I agree to the{' '}
+                    <Link
+                      to="/privacy-policy"
+                      className="font-semibold text-[#111214] underline underline-offset-2"
+                    >
+                      Privacy Policy
+                    </Link>{' '}
+                    and{' '}
+                    <Link
+                      to="/terms-of-service"
+                      className="font-semibold text-[#111214] underline underline-offset-2"
+                    >
+                      Terms of Service
+                    </Link>
+                    , and consent to using my email strictly for passwordless OTP authentication.
+                  </span>
+                </label>
 
                 <Button type="submit" size="lg" className="w-full" disabled={submitting}>
                   {submitting ? 'Sending OTP...' : 'Continue with Email OTP'}
@@ -338,8 +421,8 @@ export function LoginPage() {
               </form>
             )}
 
-            <p className="text-[11px] text-stone-400 text-center flex items-center justify-center gap-1.5 pt-3 border-t border-[#f1f0ec]">
-              <GraduationCap className="w-3.5 h-3.5 text-stone-400" />
+            <p className="text-[11px] text-stone-600 text-center flex items-center justify-center gap-1.5 pt-3 border-t border-[#f1f0ec]">
+              <GraduationCap className="w-3.5 h-3.5 text-stone-600" aria-hidden="true" />
               Passwordless Email OTP · Isolated per-teacher workspace
             </p>
           </div>

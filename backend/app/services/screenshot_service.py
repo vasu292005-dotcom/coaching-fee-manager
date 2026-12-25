@@ -1,3 +1,5 @@
+import hashlib
+import json
 import re
 import uuid
 from datetime import date
@@ -97,9 +99,107 @@ def _assert_teacher_path_access(screenshot_path: str, current_user: Authenticate
         raise ForbiddenError("Cross-teacher access denied: screenshot belongs to another teacher.")
 
 
+def _hamming_hex(hex_a: str, hex_b: str) -> int:
+    if not hex_a or not hex_b or len(hex_a) != len(hex_b):
+        return 64
+    try:
+        return (int(hex_a, 16) ^ int(hex_b, 16)).bit_count()
+    except ValueError:
+        return 64
+
+
+def _parse_fingerprint(raw_json: Optional[str], raw_bytes: bytes) -> dict:
+    server_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    parsed: dict = {}
+    if raw_json:
+        try:
+            candidate = json.loads(raw_json)
+            if isinstance(candidate, dict):
+                parsed = candidate
+        except ValueError:
+            parsed = {}
+    return {
+        "sha256": server_sha256,
+        "fullDHash": str(parsed.get("fullDHash") or ""),
+        "centerDHash": str(parsed.get("centerDHash") or ""),
+        "tightDHash": str(parsed.get("tightDHash") or ""),
+    }
+
+
+def _compare_backend_fingerprints(fp_new: dict, fp_old: dict) -> Optional[tuple[str, int]]:
+    if not fp_new or not fp_old:
+        return None
+    if fp_new.get("sha256") and fp_old.get("sha256") and fp_new["sha256"] == fp_old["sha256"]:
+        return ("Identical screenshot file already submitted on a prior payment.", 100)
+
+    new_hashes = [fp_new.get("fullDHash"), fp_new.get("centerDHash"), fp_new.get("tightDHash")]
+    old_hashes = [fp_old.get("fullDHash"), fp_old.get("centerDHash"), fp_old.get("tightDHash")]
+    best_dist = 64
+    for a in new_hashes:
+        for b in old_hashes:
+            if a and b and len(a) == len(b):
+                dist = _hamming_hex(a, b)
+                if dist < best_dist:
+                    best_dist = dist
+    if best_dist <= 9:
+        similarity = round(((64 - best_dist) / 64) * 100)
+        return (
+            f"Visually matches an already-submitted or re-captured screenshot ({similarity}% similarity).",
+            similarity,
+        )
+    return None
+
+
+def _find_duplicate_screenshot(
+    *,
+    owner_id: str,
+    fingerprint: dict,
+    supa_client,
+    use_mock_data: bool,
+) -> tuple[bool, Optional[str], Optional[str]]:
+    if supa_client is not None and not use_mock_data:
+        rows = (
+            getattr(
+                supa_client.table("uploads")
+                .select("id, matched_student_id, processing_status, extracted_data")
+                .eq("owner_id", owner_id)
+                .eq("processing_status", "confirmed")
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        for row in rows:
+            ext = row.get("extracted_data") or {}
+            old_fp = ext.get("_fingerprint") if isinstance(ext, dict) else None
+            matched = _compare_backend_fingerprints(fingerprint, old_fp or {})
+            if matched:
+                reason, _ = matched
+                return True, reason, str(row.get("id") or "")
+        return False, None, None
+
+    reversed_upload_ids = {
+        p.get("upload_id")
+        for p in mock_store.PAYMENTS
+        if p.get("owner_id") == owner_id and p.get("status") == "reversed" and p.get("upload_id")
+    }
+    for rec in mock_store.UPLOADS:
+        if rec.get("owner_id") != owner_id or rec.get("processing_status") != "confirmed":
+            continue
+        if rec.get("id") in reversed_upload_ids:
+            continue
+        matched = _compare_backend_fingerprints(fingerprint, rec.get("fingerprint") or {})
+        if matched:
+            reason, _ = matched
+            return True, reason, str(rec.get("payment_id") or rec.get("id"))
+    return False, None, None
+
+
 async def analyze_screenshot(
     file: UploadFile,
     current_user: AuthenticatedTeacher,
+    raw_fingerprint_json: Optional[str] = None,
 ) -> ScreenshotAnalysisResponse:
     """
     Validate image MIME type & <= 5 MB size, store/track screenshot safely under the
@@ -127,9 +227,21 @@ async def analyze_screenshot(
         teacher_id=teacher_uuid,
         extension=ext,
     )
+    fingerprint = _parse_fingerprint(raw_fingerprint_json, raw_bytes)
 
     settings = get_settings()
     supa_client = get_supabase_user_client(current_user.access_token) or get_supabase_client()
+    dup_screenshot = False
+    dup_screenshot_reason = None
+    matched_prev_id = None
+    if settings.feature_duplicate_guard:
+        dup_screenshot, dup_screenshot_reason, matched_prev_id = _find_duplicate_screenshot(
+            owner_id=current_user.id,
+            fingerprint=fingerprint,
+            supa_client=supa_client,
+            use_mock_data=settings.use_mock_data,
+        )
+
     if supa_client is not None and not settings.use_mock_data:
         supa_client.storage.from_(SCREENSHOT_BUCKET).upload(
             path=object_path,
@@ -141,12 +253,24 @@ async def analyze_screenshot(
                 "id": upload_id,
                 "owner_id": current_user.id,
                 "screenshot_path": object_path,
+                "extracted_data": {"_fingerprint": fingerprint},
                 "processing_status": "pending",
                 "uploaded_by": current_user.id,
             }
         ).execute()
+    else:
+        mock_store.UPLOADS.append(
+            {
+                "id": upload_id,
+                "owner_id": current_user.id,
+                "screenshot_path": object_path,
+                "fingerprint": fingerprint,
+                "processing_status": "pending",
+                "payment_id": None,
+            }
+        )
 
-    if settings.gemini_configured:
+    if settings.gemini_configured and settings.feature_ai_extraction:
         ai_result = gemini_service.extract_payment_from_screenshot(
             image_bytes=raw_bytes,
             mime_type=mime_type,
@@ -175,6 +299,8 @@ async def analyze_screenshot(
         ]
         if duplicate:
             warnings.append(f"Duplicate Transaction ID detected: {txn_id}")
+        if dup_screenshot and dup_screenshot_reason:
+            warnings.append(f"Duplicate Screenshot detected: {dup_screenshot_reason}")
 
         if supa_client is not None and not settings.use_mock_data:
             auto_student_id = (
@@ -182,9 +308,11 @@ async def analyze_screenshot(
                 if match_result.match_status == "high_confidence" and len(match_result.candidates) == 1
                 else None
             )
+            extracted_payload = ai_result.model_dump(mode="json", by_alias=True)
+            extracted_payload["_fingerprint"] = fingerprint
             supa_client.table("uploads").update(
                 {
-                    "extracted_data": ai_result.model_dump(mode="json", by_alias=True),
+                    "extracted_data": extracted_payload,
                     "matched_student_id": auto_student_id,
                     "processing_status": "analyzed",
                 }
@@ -212,6 +340,9 @@ async def analyze_screenshot(
             requires_manual_selection=match_result.requires_manual_selection,
             warnings=warnings,
             duplicate_transaction_id=duplicate,
+            duplicate_screenshot=dup_screenshot,
+            duplicate_screenshot_reason=dup_screenshot_reason,
+            matched_previous_payment_id=matched_prev_id,
             whatsapp_text_summary=ai_result.whatsapp_text_summary,
             receipt_summary=ai_result.receipt_summary,
             student_details=ExtractedStudentDetails(
@@ -244,7 +375,7 @@ async def analyze_screenshot(
         own_students[0] if own_students else None,
     )
 
-    mock_utr = "634912340987"
+    mock_utr = f"6349{int(fingerprint['sha256'][:8], 16) % 100000000:08d}"
     duplicate = has_duplicate_transaction_id(mock_utr, owner_id=current_user.id)
 
     if matched_stu:
@@ -309,6 +440,8 @@ async def analyze_screenshot(
     ]
     if duplicate:
         warnings.append(f"Duplicate Transaction ID detected: {mock_utr}")
+    if dup_screenshot and dup_screenshot_reason:
+        warnings.append(f"Duplicate Screenshot detected: {dup_screenshot_reason}")
 
     return ScreenshotAnalysisResponse(
         upload_id=upload_id,
@@ -320,6 +453,9 @@ async def analyze_screenshot(
         requires_manual_selection=match_result.requires_manual_selection,
         warnings=warnings,
         duplicate_transaction_id=duplicate,
+        duplicate_screenshot=dup_screenshot,
+        duplicate_screenshot_reason=dup_screenshot_reason,
+        matched_previous_payment_id=matched_prev_id,
         whatsapp_text_summary=wa_summary,
         receipt_summary=rcpt_summary,
         student_details=student_details,

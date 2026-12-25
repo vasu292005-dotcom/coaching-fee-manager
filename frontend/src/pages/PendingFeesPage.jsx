@@ -22,6 +22,7 @@ import { useCoachingData } from '../hooks/useCoachingData';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../hooks/useToast';
+import { buildClassFilterOptions } from '../utils/classLevels';
 import { formatINR } from '../utils/currency';
 import { formatDate, formatMonthKey } from '../utils/date';
 import { exportToCsv } from '../utils/exportCsv';
@@ -100,10 +101,24 @@ export function PendingFeesPage() {
         title: 'Payment recorded',
         message: `${created.paymentId} for ${formatINR(created.amount)} saved.`,
       });
+    } else {
+      addToast({
+        type: 'error',
+        title: 'Could not record payment',
+        message: 'Check the entered transaction ID and allocation amounts and try again.',
+      });
     }
   };
 
   const handleExportCsv = () => {
+    if (filteredDues.length === 0) {
+      addToast({
+        type: 'error',
+        title: 'No rows to export',
+        message: 'Adjust your filters so at least one pending fee row is listed.',
+      });
+      return;
+    }
     exportToCsv(
       'pending-fees-report.csv',
       [
@@ -131,6 +146,11 @@ export function PendingFeesPage() {
         d.status,
       ]),
     );
+    addToast({
+      type: 'success',
+      title: 'Pending fees CSV exported',
+      message: `Downloaded ${filteredDues.length} pending due row(s).`,
+    });
   };
 
   const hasActiveFilters =
@@ -146,6 +166,11 @@ export function PendingFeesPage() {
     setBatchFilter('all');
     setMonthFilter('all');
     setStatusFilter('all');
+    addToast({
+      type: 'info',
+      title: 'Filters reset',
+      message: 'Showing all pending fee obligations.',
+    });
   };
 
   const columns = [
@@ -284,7 +309,7 @@ export function PendingFeesPage() {
           {
             label: 'Students with Dues',
             value: kpis.uniqueStudents,
-            subtext: 'Active Class 11th & 12th',
+            subtext: 'All enrolled classes',
             tone: 'ink',
           },
           {
@@ -308,11 +333,7 @@ export function PendingFeesPage() {
           label="Filter by Class"
           value={classFilter}
           onChange={setClassFilter}
-          options={[
-            { value: 'all', label: 'All Classes' },
-            { value: '11th', label: 'Class 11th' },
-            { value: '12th', label: 'Class 12th' },
-          ]}
+          options={buildClassFilterOptions(students, batches, { allLabel: 'All Classes' })}
         />
         <SelectFilter
           label="Filter by Batch"
@@ -356,6 +377,24 @@ export function PendingFeesPage() {
         columns={columns}
         data={filteredDues}
         onRowClick={(row) => setHistoryStudentId(row.studentId)}
+        mobileSwipeActions={(row) => [
+          {
+            label: 'Remind',
+            icon: MessageCircle,
+            tone: 'ink',
+            onClick: () => setReminderDue(row),
+          },
+          ...(canRecordPayments
+            ? [
+                {
+                  label: 'Collect',
+                  icon: CheckCircle2,
+                  tone: 'success',
+                  onClick: () => setCollectPrefill(row),
+                },
+              ]
+            : []),
+        ]}
         emptyState={
           <EmptyState
             icon={CheckCircle2}
@@ -383,16 +422,16 @@ export function PendingFeesPage() {
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs tabular-nums">
               <div>
-                <span className="text-slate-400 block">Total Due</span>
-                <span className="font-medium text-slate-800">{formatINR(row.expected)}</span>
+                <span className="text-stone-600 block">Total Due</span>
+                <span className="font-medium text-[#111214]">{formatINR(row.expected)}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Paid</span>
-                <span className="font-medium text-emerald-700">{formatINR(row.paid)}</span>
+                <span className="text-stone-600 block">Paid</span>
+                <span className="font-medium text-emerald-800">{formatINR(row.paid)}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Remaining</span>
-                <span className="font-bold text-rose-600">{formatINR(row.pending)}</span>
+                <span className="text-stone-600 block">Remaining</span>
+                <span className="font-bold text-rose-700">{formatINR(row.pending)}</span>
               </div>
             </div>
             <div
@@ -426,7 +465,6 @@ export function PendingFeesPage() {
         canManage={false}
         canViewPayments={true}
         onClose={() => setHistoryStudentId(null)}
-        onEdit={() => {}}
       />
 
       <RecordPaymentModal

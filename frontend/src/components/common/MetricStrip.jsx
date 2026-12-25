@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import { NumberOdometer } from './NumberOdometer';
 
 const TONE_MAP = {
   success: { dot: 'bg-emerald-600', value: 'text-emerald-800' },
@@ -48,7 +49,7 @@ export function MetricStrip({ items = [], columnsClass = '' }) {
               <p
                 className={`mt-2 text-2xl font-bold font-display tracking-[-0.03em] tabular-nums truncate ${tone.value}`}
               >
-                {item.value}
+                <NumberOdometer value={item.value} />
               </p>
 
               {item.subtext && (

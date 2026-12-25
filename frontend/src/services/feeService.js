@@ -38,10 +38,18 @@ export const feeService = {
     });
   },
   hasDuplicateUtr(utr, payments) {
-    const normalized = String(utr || '').trim().toUpperCase();
+    const normalized = String(utr || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
     if (!normalized) return false;
     return payments.some(
-      (p) => p.status !== 'reversed' && String(p.utr || '').trim().toUpperCase() === normalized,
+      (p) =>
+        p.status !== 'reversed' &&
+        String(p.utr || '')
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '') === normalized,
     );
   },
 
@@ -88,6 +96,7 @@ export const feeService = {
       source,
       screenshotPath: formValues.screenshotPath || null,
       screenshotUrl: formValues.screenshotUrl || null,
+      screenshotFingerprint: formValues.screenshotFingerprint || null,
       uploadId: formValues.uploadId || null,
       senderName: formValues.senderName || '',
       notes: formValues.notes?.trim() || 'Payment recorded',
@@ -115,6 +124,7 @@ export const feeService = {
         payment_status: payload.paymentStatus || 'needs_verification',
         screenshot_path: payload.screenshotPath || null,
         upload_id: payload.uploadId || null,
+        image_sha256: payload.screenshotFingerprint?.sha256 || null,
         notes: payload.notes || null,
       },
       { accessToken },

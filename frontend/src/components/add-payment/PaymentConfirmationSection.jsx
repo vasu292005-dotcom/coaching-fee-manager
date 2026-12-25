@@ -12,6 +12,7 @@ export function PaymentConfirmationSection({
   outstandingMonths,
   allocationsMap,
   isDuplicateTxn,
+  duplicateScreenshotMatch = null,
   canRecordPayments = true,
   isSubmitting = false,
   confirmError = '',
@@ -54,6 +55,11 @@ export function PaymentConfirmationSection({
   if (isDuplicateTxn) {
     validationErrors.push(
       'Duplicate Transaction ID rejected: this UTR / reference already exists on a non-reversed payment.',
+    );
+  }
+  if (duplicateScreenshotMatch) {
+    validationErrors.push(
+      `Duplicate screenshot rejected (${duplicateScreenshotMatch.similarityPct}% match): already submitted on ${duplicateScreenshotMatch.paymentId} (${duplicateScreenshotMatch.studentName}).`,
     );
   }
 

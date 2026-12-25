@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { deriveDeterministicMockUtr } from '../utils/imageFingerprint';
 import { apiClient } from './apiClient';
 
 /**
@@ -92,6 +93,9 @@ function mapBackendAnalysisToFrontend(data, students, batches) {
     matchStatus: data?.match_status || 'no_match',
     requiresManualSelection: Boolean(data?.requires_manual_selection),
     duplicateTransactionId: Boolean(data?.duplicate_transaction_id),
+    duplicateScreenshot: Boolean(data?.duplicate_screenshot),
+    duplicateScreenshotReason: data?.duplicate_screenshot_reason || '',
+    matchedPreviousPaymentId: data?.matched_previous_payment_id || null,
     suggestedFeeMonth: data?.suggested_fee_month || '',
     backendCandidates,
     confidence: data?.confidence ?? 0.85,
@@ -123,11 +127,16 @@ export const aiExtractorService = {
     batches,
     accessToken = null,
     presetExtraction = null,
+    imageFingerprint = null,
+    duplicateScreenshotMatch = null,
   }) {
     const hasRealFile = typeof File !== 'undefined' && file instanceof File;
     if (hasRealFile && (accessToken || env.isSupabaseConfigured || !env.useMockData)) {
       const formData = new FormData();
       formData.append('file', file);
+      if (imageFingerprint) {
+        formData.append('image_fingerprint', JSON.stringify(imageFingerprint));
+      }
       try {
         const data = await apiClient.postFormData('/api/analyze-screenshot', formData, {
           accessToken,
@@ -151,7 +160,12 @@ export const aiExtractorService = {
         uploadId: null,
         analysisMode: 'mock',
         confidence: presetExtraction.confidence ?? 0.92,
-        warnings: presetExtraction.warnings || [],
+        warnings: duplicateScreenshotMatch
+          ? [duplicateScreenshotMatch.reason, ...(presetExtraction.warnings || [])]
+          : presetExtraction.warnings || [],
+        duplicateScreenshot: Boolean(duplicateScreenshotMatch),
+        duplicateScreenshotReason: duplicateScreenshotMatch?.reason || '',
+        matchedPreviousPaymentId: duplicateScreenshotMatch?.paymentId || null,
         extracted: {
           studentName: presetExtraction.studentName || '',
           classLevel: presetExtraction.classLevel || '',
@@ -167,29 +181,43 @@ export const aiExtractorService = {
       };
     }
 
-    // Derive realistic mock extraction from uploaded filename if possible
+    // Derive deterministic mock extraction (never random UTR) and reuse previous matched UTR if duplicate screenshot detected
     const activeStudents = students.filter((s) => s.status === 'active');
     const fileLower = String(file?.name || '').toLowerCase();
+    const matchedStuFromPrior = duplicateScreenshotMatch?.matchedPayment
+      ? activeStudents.find((s) => s.id === duplicateScreenshotMatch.matchedPayment.studentId)
+      : null;
     const guessedStudent =
+      matchedStuFromPrior ||
       activeStudents.find((s) => fileLower.includes(s.name.split(' ')[0].toLowerCase())) ||
       activeStudents[0];
     const guessedBatch = batches.find((b) => b.id === guessedStudent?.batchId);
+    const deterministicUtr =
+      duplicateScreenshotMatch?.utr || deriveDeterministicMockUtr(imageFingerprint);
 
     return {
       uploadId: null,
       analysisMode: 'mock',
       confidence: 0.88,
-      warnings: ['Simulated mock extraction: verify all fields manually before confirming.'],
+      duplicateScreenshot: Boolean(duplicateScreenshotMatch),
+      duplicateScreenshotReason: duplicateScreenshotMatch?.reason || '',
+      matchedPreviousPaymentId: duplicateScreenshotMatch?.paymentId || null,
+      warnings: [
+        ...(duplicateScreenshotMatch ? [duplicateScreenshotMatch.reason] : []),
+        'Simulated mock extraction: verify all fields manually before confirming.',
+      ],
       extracted: {
         studentName: guessedStudent?.name || '',
         classLevel: guessedStudent?.classLevel || '11th',
         batchName: guessedBatch?.name || 'Batch 11A',
         classDays: guessedStudent?.classDays || 'Monday, Wednesday, Friday',
-        amount: guessedStudent
-          ? Math.max(0, guessedStudent.monthlyFee - (guessedStudent.discount || 0))
-          : 4500,
-        transactionId: `6349${String(Math.floor(10000000 + Math.random() * 89999999))}`,
-        transactionDate: '2026-12-16',
+        amount:
+          duplicateScreenshotMatch?.amount ||
+          (guessedStudent
+            ? Math.max(0, guessedStudent.monthlyFee - (guessedStudent.discount || 0))
+            : 4500),
+        transactionId: deterministicUtr,
+        transactionDate: duplicateScreenshotMatch?.paidDate || '2026-12-16',
         paymentStatus: 'needs_verification',
         senderName: guessedStudent?.guardianName || '',
         paymentMethod: 'UPI',

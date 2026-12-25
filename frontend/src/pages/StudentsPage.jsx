@@ -15,16 +15,27 @@ import { useCoachingData } from '../hooks/useCoachingData';
 import { useDebounce } from '../hooks/useDebounce';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../hooks/useToast';
+import { buildClassFilterOptions } from '../utils/classLevels';
 import { formatINR } from '../utils/currency';
 import { formatDate } from '../utils/date';
 import { computeStudentFeeSummary, getFeePatternMeta, getStudentNetFee } from '../utils/feeCalculator';
+import { toTelHref } from '../utils/validators';
 
 export function StudentsPage() {
   const outletContext = useOutletContext();
   const headerSearch = String(outletContext?.searchQuery || '');
 
   const { canManageStudents, canViewPayments } = usePermissions();
-  const { students, batches, payments, settings, addStudent, updateStudent } = useCoachingData();
+  const {
+    students,
+    batches,
+    payments,
+    settings,
+    addStudent,
+    updateStudent,
+    deleteStudent,
+    restoreStudentSnapshot,
+  } = useCoachingData();
   const { addToast } = useToast();
 
   const [search, setSearch] = useState('');
@@ -34,6 +45,7 @@ export function StudentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState(null);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [collapsingStudentId, setCollapsingStudentId] = useState(null);
 
   const effectiveSearch = (search || headerSearch).trim();
   const debouncedSearch = useDebounce(effectiveSearch, 180);
@@ -73,6 +85,11 @@ export function StudentsPage() {
     });
   }, [enrichedStudents, debouncedSearch, classFilter, batchFilter, statusFilter]);
 
+  const classFilterOptions = useMemo(
+    () => buildClassFilterOptions(students, batches, { allLabel: 'All' }),
+    [students, batches],
+  );
+
   const selectedStudent = students.find((s) => s.id === selectedStudentId) || null;
 
   const handleSaveStudent = async (formValues) => {
@@ -92,7 +109,7 @@ export function StudentsPage() {
         addToast({
           type: 'success',
           title: 'Student added',
-          message: `${formValues.name} (${formValues.rollNo}) enrolled in Class ${formValues.classLevel}.`,
+          message: `${formValues.name} (${formValues.rollNo}) enrolled in ${formValues.classLevel}.`,
         });
       }
       setEditingStudent(null);
@@ -102,6 +119,48 @@ export function StudentsPage() {
         title: 'Unable to save student',
         message: err?.message || 'The server rejected this student update.',
       });
+    }
+  };
+
+  const handleDeleteStudent = async (stu) => {
+    const snapshot = { ...stu };
+    setSelectedStudentId(null);
+    setCollapsingStudentId(stu.id);
+    await new Promise((resolve) => window.setTimeout(resolve, 240));
+    try {
+      await deleteStudent(stu.id);
+      addToast({
+        type: 'info',
+        title: 'Student record deleted',
+        message: `${stu.name} (${stu.rollNo}) removed from your workspace.`,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            try {
+              await restoreStudentSnapshot(snapshot);
+              addToast({
+                type: 'success',
+                title: 'Student restored',
+                message: `${snapshot.name} (${snapshot.rollNo}) restored.`,
+              });
+            } catch (restoreErr) {
+              addToast({
+                type: 'error',
+                title: 'Undo failed',
+                message: restoreErr?.message || 'Unable to restore this student record.',
+              });
+            }
+          },
+        },
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Unable to delete student',
+        message: err?.message || 'Remove or mark inactive if payments exist.',
+      });
+    } finally {
+      setCollapsingStudentId(null);
     }
   };
 
@@ -152,9 +211,13 @@ export function StudentsPage() {
       render: (row) => (
         <div>
           <p className="text-[13px] text-[#111214] whitespace-nowrap">{row.guardianName}</p>
-          <p className="text-xs text-stone-500 tabular-nums whitespace-nowrap">
+          <a
+            href={toTelHref(row.guardianPhone)}
+            onClick={(e) => e.stopPropagation()}
+            className="text-xs text-stone-600 hover:text-emerald-700 hover:underline tabular-nums whitespace-nowrap inline-block"
+          >
             {row.guardianPhone}
-          </p>
+          </a>
         </div>
       ),
     },
@@ -189,7 +252,7 @@ export function StudentsPage() {
                     </span>
                     <span
                       className={`font-semibold ${
-                        row.feeSummary.totalPending > 0 ? 'text-rose-700' : 'text-stone-400'
+                        row.feeSummary.totalPending > 0 ? 'text-rose-700' : 'text-stone-600'
                       }`}
                     >
                       {row.feeSummary.totalPending > 0 ? `−${formatINR(row.feeSummary.totalPending)}` : 'Cleared'}
@@ -237,9 +300,10 @@ export function StudentsPage() {
                 setEditingStudent(row);
                 setModalOpen(true);
               }}
+              aria-label={`Edit ${row.name}`}
               title="Edit student"
             >
-              <Edit2 className="w-3.5 h-3.5" />
+              <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
             </Button>
           )}
         </div>
@@ -273,7 +337,7 @@ export function StudentsPage() {
           {
             label: 'Total Students',
             value: summaryStats.total,
-            subtext: 'Class 11th & 12th directory',
+            subtext: 'All enrolled classes',
             tone: 'ink',
           },
           {
@@ -303,12 +367,8 @@ export function StudentsPage() {
 
       {/* Segmented Class Pills + Search & Filters */}
       <FilterBar>
-        <div className="inline-flex p-1 rounded-xl bg-[#f3f3f0] border border-[#e6e5e0] shrink-0">
-          {[
-            { value: 'all', label: 'All' },
-            { value: '11th', label: 'Class 11th' },
-            { value: '12th', label: 'Class 12th' },
-          ].map((opt) => (
+        <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#f3f3f0] border border-[#e6e5e0] shrink-0">
+          {classFilterOptions.map((opt) => (
             <button
               key={opt.value}
               type="button"
@@ -355,7 +415,29 @@ export function StudentsPage() {
       <DataTable
         columns={columns}
         data={filteredStudents}
+        collapsingRowKey={collapsingStudentId}
         onRowClick={(row) => setSelectedStudentId(row.id)}
+        mobileSwipeActions={(row) => [
+          {
+            label: 'View',
+            icon: Eye,
+            tone: 'ink',
+            onClick: () => setSelectedStudentId(row.id),
+          },
+          ...(canManageStudents
+            ? [
+                {
+                  label: 'Edit',
+                  icon: Edit2,
+                  tone: 'success',
+                  onClick: () => {
+                    setEditingStudent(row);
+                    setModalOpen(true);
+                  },
+                },
+              ]
+            : []),
+        ]}
         emptyState={
           <EmptyState
             icon={GraduationCap}
@@ -379,7 +461,14 @@ export function StudentsPage() {
             </div>
             <div className="flex items-center justify-between text-xs text-slate-600">
               <span>
-                {row.guardianName} · {row.guardianPhone}
+                {row.guardianName} ·{' '}
+                <a
+                  href={toTelHref(row.guardianPhone)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="text-emerald-700 font-medium underline underline-offset-2 tabular-nums"
+                >
+                  {row.guardianPhone}
+                </a>
               </span>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
@@ -436,6 +525,7 @@ export function StudentsPage() {
           setEditingStudent(stu);
           setModalOpen(true);
         }}
+        onDelete={handleDeleteStudent}
       />
     </div>
   );

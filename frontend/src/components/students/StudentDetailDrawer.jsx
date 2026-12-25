@@ -1,4 +1,5 @@
-import { Calendar, Clock, Edit2, Phone, User } from 'lucide-react';
+import { Calendar, Clock, Edit2, Phone, ShieldCheck, Trash2, User } from 'lucide-react';
+import { useState } from 'react';
 import { formatINR } from '../../utils/currency';
 import { formatDate, formatMonthKey } from '../../utils/date';
 import {
@@ -8,6 +9,7 @@ import {
   getStudentMonthFeeStatus,
   getStudentNetFee,
 } from '../../utils/feeCalculator';
+import { toTelHref } from '../../utils/validators';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Drawer } from '../common/Drawer';
@@ -21,7 +23,11 @@ export function StudentDetailDrawer({
   canViewPayments = true,
   onClose,
   onEdit,
+  onDelete,
 }) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   if (!student) return null;
 
   const summary = computeStudentFeeSummary(student, payments, dueDay);
@@ -29,28 +35,89 @@ export function StudentDetailDrawer({
     .filter((p) => p.studentId === student.id)
     .sort((a, b) => String(b.paidDate || '').localeCompare(String(a.paidDate || '')));
 
+  const handleConfirmDelete = async () => {
+    if (!onDelete) return;
+    setDeleting(true);
+    try {
+      await onDelete(student);
+      setConfirmingDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <Drawer
       isOpen={Boolean(student)}
-      onClose={onClose}
+      onClose={() => {
+        setConfirmingDelete(false);
+        onClose();
+      }}
       title={student.name}
       subtitle={`Student ID: ${student.rollNo} · ${batch?.name || 'Unassigned'}`}
     >
       <div className="space-y-6">
-        {/* Top Status & Edit */}
+        {/* Top Status, Minor Consent & Edit / Delete */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={student.classLevel} />
             <Badge variant={student.feePattern || 'monthly'} />
             <Badge variant={student.status} />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20">
+              <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+              {student.studentAgeGroup === '18_plus' ? 'Adult Consent' : 'Guardian Consent'}
+            </span>
           </div>
           {canManage && (
-            <Button variant="secondary" size="sm" onClick={() => onEdit(student)}>
-              <Edit2 className="w-3.5 h-3.5" />
-              Edit Student
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="secondary" size="sm" onClick={() => onEdit(student)}>
+                <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                Edit Student
+              </Button>
+              {onDelete && !confirmingDelete && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  Delete
+                </Button>
+              )}
+            </div>
           )}
         </div>
+
+        {confirmingDelete && (
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-3 text-xs">
+            <p className="font-semibold text-rose-900">
+              Permanently delete {student.name} ({student.rollNo})?
+            </p>
+            <p className="text-rose-800 leading-relaxed">
+              This removes the student&apos;s enrollment record and open dues. Students with recorded
+              payment transactions cannot be deleted individually to preserve ledger history.
+            </p>
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                size="xs"
+                variant="secondary"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="xs"
+                variant="danger"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+              >
+                {deleting ? 'Deleting...' : 'Confirm Delete'}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Complete Student Information */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs">
@@ -95,9 +162,12 @@ export function StudentDetailDrawer({
             <Phone className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
             <div>
               <p className="text-[11px] font-medium text-slate-500">Parent Phone</p>
-              <p className="font-medium text-slate-900 tabular-nums mt-0.5">
+              <a
+                href={toTelHref(student.guardianPhone)}
+                className="font-medium text-emerald-700 hover:underline tabular-nums mt-0.5 inline-block"
+              >
                 {student.guardianPhone}
-              </p>
+              </a>
             </div>
           </div>
         </div>

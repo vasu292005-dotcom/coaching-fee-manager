@@ -2,6 +2,7 @@ import { Clock, Edit2, MapPin, Trash2, Users } from 'lucide-react';
 import { formatTime12h } from '../../services/batchService';
 import { formatINR } from '../../utils/currency';
 import { getFeePatternMeta } from '../../utils/feeCalculator';
+import { AvatarFanout } from '../common/AvatarFanout';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Card } from '../common/Card';
@@ -18,6 +19,7 @@ const WEEK_DAYS = [
 
 export function BatchCard({
   batch,
+  assignedStudents = [],
   assignedStudentsCount,
   activeStudentsCount,
   leadTeacherName,
@@ -51,14 +53,25 @@ export function BatchCard({
 
           {canManage && (
             <div className="flex items-center gap-1 shrink-0">
-              <Button variant="ghost" size="xs" onClick={() => onEdit(batch)} title="Edit batch">
-                <Edit2 className="w-3.5 h-3.5" />
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() => onEdit(batch)}
+                title="Edit batch"
+                aria-label={`Edit ${batch.name}`}
+              >
+                <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
               </Button>
               <Button
                 variant="ghost"
                 size="xs"
                 disabled={!canDelete}
                 onClick={() => onDelete(batch)}
+                aria-label={
+                  canDelete
+                    ? `Delete ${batch.name}`
+                    : `Cannot delete ${batch.name}: ${assignedStudentsCount} student(s) assigned`
+                }
                 title={
                   canDelete
                     ? 'Delete empty batch'
@@ -66,7 +79,7 @@ export function BatchCard({
                 }
                 className={canDelete ? 'text-rose-700 hover:bg-rose-50 hover:text-rose-800' : ''}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </Button>
             </div>
           )}
@@ -84,7 +97,7 @@ export function BatchCard({
                   className={`h-7 rounded-md text-[11px] font-mono font-semibold flex items-center justify-center transition-colors ${
                     isOn
                       ? 'bg-[#111214] text-white'
-                      : 'bg-[#f4f4f1] text-stone-400 border border-[#ecebe6]'
+                      : 'bg-[#f4f4f1] text-stone-600 border border-[#ecebe6]'
                   }`}
                 >
                   {day.short}
@@ -134,6 +147,18 @@ export function BatchCard({
             }`}
             style={{ width: `${fillPct}%` }}
           />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <AvatarFanout
+            people={assignedStudents}
+            maxVisible={4}
+            emptyLabel="Empty batch — ready for enrollment"
+            onClick={() => onViewStudents(batch)}
+          />
+          {assignedStudentsCount > 0 && (
+            <span className="text-[10px] font-mono text-stone-500">hover to fan out</span>
+          )}
         </div>
 
         <Button

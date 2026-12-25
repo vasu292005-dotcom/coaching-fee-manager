@@ -1,9 +1,9 @@
 import re
 from datetime import date
-from typing import Literal, Optional
-from pydantic import BaseModel, Field, field_validator
+from typing import Annotated, Literal, Optional
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-ClassLevel = Literal["11th", "12th"]
+ClassLevel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 StudentStatus = Literal["active", "inactive"]
 FeePattern = Literal["monthly", "quarterly", "half_yearly", "annual"]
 PaymentStatus = Literal["recorded", "needs_verification", "reconciled", "reversed"]
@@ -23,10 +23,14 @@ def _validate_indian_phone(value: str) -> str:
 class HealthResponse(BaseModel):
     status: str = "ok"
     service: str
+    version: str = "0.2.0"
     environment: str
     mock_mode: bool
     supabase_configured: bool
     gemini_configured: bool
+    checks: dict[str, str] = Field(default_factory=dict)
+    pool: dict[str, object] = Field(default_factory=dict)
+    feature_flags: dict[str, bool] = Field(default_factory=dict)
 
 
 class StudentCreate(BaseModel):
@@ -234,6 +238,9 @@ class ScreenshotAnalysisResponse(BaseModel):
     requires_manual_selection: bool = True
     warnings: list[str]
     duplicate_transaction_id: bool
+    duplicate_screenshot: bool = False
+    duplicate_screenshot_reason: Optional[str] = None
+    matched_previous_payment_id: Optional[str] = None
     whatsapp_text_summary: Optional[str] = None
     receipt_summary: Optional[str] = None
     student_details: ExtractedStudentDetails
@@ -315,6 +322,7 @@ class PaymentConfirmRequest(BaseModel):
     payment_status: ConfirmablePaymentStatus = "needs_verification"
     screenshot_path: Optional[str] = Field(default=None, max_length=300)
     upload_id: Optional[str] = Field(default=None, max_length=80)
+    image_sha256: Optional[str] = Field(default=None, max_length=128)
     notes: Optional[str] = Field(default=None, max_length=400)
 
 

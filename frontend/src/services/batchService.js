@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient';
+import { deriveClassCodeToken } from '../utils/classLevels';
 import {
   mapApiBatchToFrontend,
   mapFrontendBatchToCreateRequest,
@@ -59,7 +60,8 @@ export const batchService = {
   },
 
   suggestNextBatchCode(classLevel, existingBatches) {
-    const prefix = classLevel === '12th' ? 'BATCH-12' : 'BATCH-11';
+    const token = deriveClassCodeToken(classLevel, '11');
+    const prefix = `BATCH-${token}`;
     const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     for (let i = 0; i < letters.length; i += 1) {
       const candidate = `${prefix}${letters[i]}`;

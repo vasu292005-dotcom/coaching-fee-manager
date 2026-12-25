@@ -219,7 +219,15 @@ export const reportService = {
   },
 
   buildClassCollectionReport(students, payments, { startDate, endDate, classFilter = 'all', dueDay = 10 } = {}) {
-    const classes = classFilter === 'all' ? ['11th', '12th'] : [classFilter];
+    const dynamicClasses = Array.from(
+      new Set(students.map((s) => String(s.classLevel || '').trim()).filter(Boolean)),
+    );
+    const classes =
+      classFilter === 'all'
+        ? dynamicClasses.length > 0
+          ? dynamicClasses
+          : ['11th', '12th']
+        : [classFilter];
     const rangedAllocations = filterSettledAllocations(payments, {
       startDate,
       endDate,

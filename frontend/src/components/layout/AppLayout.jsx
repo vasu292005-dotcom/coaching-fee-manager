@@ -29,7 +29,7 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="min-h-screen flex bg-[#f7f7f5] text-[#111214]">
+    <div className="min-h-screen flex bg-[#f7f7f5] text-[#111214] overflow-x-clip">
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
@@ -45,7 +45,11 @@ export function AppLayout() {
           onSearchChange={setSearchQuery}
         />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12 max-w-[1400px] w-full mx-auto">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 lg:pb-12 max-w-[1400px] w-full mx-auto focus:outline-none"
+        >
           {apiError && (
             <div className="mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
               <div className="flex items-center gap-2.5">
@@ -77,7 +81,7 @@ export function AppLayout() {
         onClose={() => setCommandOpen(false)}
         onApplySearch={setSearchQuery}
       />
-      <MobileNav />
+      <MobileNav onOpenMobileMenu={() => setMobileMenuOpen(true)} />
       <ToastContainer />
     </div>
   );

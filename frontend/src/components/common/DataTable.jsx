@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { CollapseItem } from './CollapseItem';
 import { LoadingState } from './LoadingState';
+import { SwipeableRow } from './SwipeableRow';
 
 export function DataTable({
   columns,
@@ -9,6 +11,8 @@ export function DataTable({
   onRowClick,
   emptyState,
   mobileCardRender,
+  mobileSwipeActions,
+  collapsingRowKey,
   loading = false,
   paginate = true,
   pageSize = 10,
@@ -55,50 +59,86 @@ export function DataTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-[#f1f0ec] text-[13px]">
-            {visibleData.map((row, idx) => (
-              <tr
-                key={resolveRowKey(row, idx)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                tabIndex={onRowClick ? 0 : undefined}
-                onKeyDown={
-                  onRowClick
-                    ? (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          onRowClick(row);
+            {visibleData.map((row, idx) => {
+              const id = resolveRowKey(row, idx);
+              const isCollapsing =
+                collapsingRowKey !== undefined && collapsingRowKey !== null && collapsingRowKey === id;
+              return (
+                <tr
+                  key={id}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onRowClick(row);
+                          }
                         }
-                      }
-                    : undefined
-                }
-                className={`group transition-colors duration-100 ${
-                  onRowClick
-                    ? 'hover:bg-[#fafaf7] cursor-pointer focus-visible:outline-none focus-visible:bg-[#fafaf7]'
-                    : 'hover:bg-[#fafaf7]'
-                }`}
-              >
-                {columns.map((col) => (
-                  <td key={col.key} className={`py-3.5 px-4 align-middle ${col.cellClassName || ''}`}>
-                    {col.render ? col.render(row) : row[col.key]}
-                  </td>
-                ))}
-              </tr>
-            ))}
+                      : undefined
+                  }
+                  className={`group transition-all duration-200 ${
+                    isCollapsing ? 'opacity-0 scale-y-75 bg-rose-50/40 pointer-events-none' : ''
+                  } ${
+                    onRowClick
+                      ? 'hover:bg-[#fafaf7] cursor-pointer focus-visible:outline-none focus-visible:bg-[#fafaf7]'
+                      : 'hover:bg-[#fafaf7]'
+                  }`}
+                >
+                  {columns.map((col) => (
+                    <td key={col.key} className={`py-3.5 px-4 align-middle ${col.cellClassName || ''}`}>
+                      {col.render ? col.render(row) : row[col.key]}
+                    </td>
+                  ))}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
 
-      {/* Mobile Cards */}
+      {/* Mobile Cards (with optional Swipe Actions + Delete Collapse) */}
       {mobileCardRender && (
         <div className="md:hidden divide-y divide-[#f1f0ec]">
-          {visibleData.map((row, idx) => (
-            <div
-              key={resolveRowKey(row, idx)}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`p-4 transition-colors ${onRowClick ? 'hover:bg-[#fafaf7] cursor-pointer active:bg-[#f4f4f1]' : ''}`}
-            >
-              {mobileCardRender(row)}
+          {mobileSwipeActions && visibleData.length > 0 && (
+            <div className="px-4 py-1.5 bg-[#fafaf8] text-[10px] font-mono uppercase tracking-wider text-stone-500 flex items-center justify-between">
+              <span>Records ({visibleData.length})</span>
+              <span>Swipe left for quick actions</span>
             </div>
-          ))}
+          )}
+          {visibleData.map((row, idx) => {
+            const id = resolveRowKey(row, idx);
+            const isCollapsing =
+              collapsingRowKey !== undefined && collapsingRowKey !== null && collapsingRowKey === id;
+            const actions = typeof mobileSwipeActions === 'function' ? mobileSwipeActions(row) : [];
+
+            const innerCard = (
+              <div
+                onClick={!actions?.length && onRowClick ? () => onRowClick(row) : undefined}
+                className={`p-4 transition-colors ${
+                  onRowClick ? 'hover:bg-[#fafaf7] cursor-pointer active:bg-[#f4f4f1]' : ''
+                }`}
+              >
+                {mobileCardRender(row)}
+              </div>
+            );
+
+            return (
+              <CollapseItem key={id} collapsed={isCollapsing}>
+                {actions && actions.length > 0 ? (
+                  <SwipeableRow
+                    actions={actions}
+                    onPress={onRowClick ? () => onRowClick(row) : undefined}
+                  >
+                    {innerCard}
+                  </SwipeableRow>
+                ) : (
+                  innerCard
+                )}
+              </CollapseItem>
+            );
+          })}
         </div>
       )}
 

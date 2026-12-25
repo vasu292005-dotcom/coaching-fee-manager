@@ -1,42 +1,86 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { LoadingState } from '../components/common/LoadingState';
 import { AppLayout } from '../components/layout/AppLayout';
-import { AddPaymentPage } from '../pages/AddPaymentPage';
-import { BatchesPage } from '../pages/BatchesPage';
-import { DashboardPage } from '../pages/DashboardPage';
-import { LoginPage } from '../pages/LoginPage';
-import { NotFoundPage } from '../pages/NotFoundPage';
-import { PaymentsPage } from '../pages/PaymentsPage';
-import { PendingFeesPage } from '../pages/PendingFeesPage';
-import { ReportsPage } from '../pages/ReportsPage';
-import { StaffAndSettingsPage } from '../pages/StaffAndSettingsPage';
-import { StudentsPage } from '../pages/StudentsPage';
+import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { ProtectedRoute } from './ProtectedRoute';
 
-export function AppRoutes() {
+const LoginPage = lazy(() =>
+  import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const DashboardPage = lazy(() =>
+  import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const StudentsPage = lazy(() =>
+  import('../pages/StudentsPage').then((m) => ({ default: m.StudentsPage })),
+);
+const BatchesPage = lazy(() =>
+  import('../pages/BatchesPage').then((m) => ({ default: m.BatchesPage })),
+);
+const AddPaymentPage = lazy(() =>
+  import('../pages/AddPaymentPage').then((m) => ({ default: m.AddPaymentPage })),
+);
+const PaymentsPage = lazy(() =>
+  import('../pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })),
+);
+const PendingFeesPage = lazy(() =>
+  import('../pages/PendingFeesPage').then((m) => ({ default: m.PendingFeesPage })),
+);
+const ReportsPage = lazy(() =>
+  import('../pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
+);
+const StaffAndSettingsPage = lazy(() =>
+  import('../pages/StaffAndSettingsPage').then((m) => ({ default: m.StaffAndSettingsPage })),
+);
+const LegalDocumentPage = lazy(() =>
+  import('../pages/LegalDocumentPage').then((m) => ({ default: m.LegalDocumentPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('../pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })),
+);
+
+function RouteSuspenseFallback() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
+    <div className="p-4 sm:p-6 space-y-5 max-w-[1400px] w-full mx-auto">
+      <LoadingState variant="cards" />
+      <LoadingState variant="table" rows={5} />
+    </div>
+  );
+}
 
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <AppLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="students" element={<StudentsPage />} />
-        <Route path="batches" element={<BatchesPage />} />
-        <Route path="add-payment" element={<AddPaymentPage />} />
-        <Route path="payments" element={<PaymentsPage />} />
-        <Route path="pending-fees" element={<PendingFeesPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="settings" element={<StaffAndSettingsPage />} />
-      </Route>
+export function AppRoutes() {
+  useDocumentMeta();
 
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+  return (
+    <Suspense fallback={<RouteSuspenseFallback />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/privacy-policy" element={<LegalDocumentPage docType="privacy" />} />
+        <Route path="/terms-of-service" element={<LegalDocumentPage docType="terms" />} />
+        <Route path="/cookie-policy" element={<LegalDocumentPage docType="cookies" />} />
+        <Route path="/data-deletion" element={<LegalDocumentPage docType="deletion" />} />
+
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <AppLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="students" element={<StudentsPage />} />
+          <Route path="batches" element={<BatchesPage />} />
+          <Route path="add-payment" element={<AddPaymentPage />} />
+          <Route path="payments" element={<PaymentsPage />} />
+          <Route path="pending-fees" element={<PendingFeesPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="settings" element={<StaffAndSettingsPage />} />
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   );
 }

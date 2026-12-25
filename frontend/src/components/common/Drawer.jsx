@@ -1,14 +1,27 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
 export function Drawer({ isOpen, onClose, title, subtitle, widthClass = 'max-w-lg', children }) {
+  const titleId = useId();
+  const drawerRef = useRef(null);
+
   useEffect(() => {
     if (!isOpen) return undefined;
+    const prevFocus = document.activeElement;
+    const focusTimer = setTimeout(() => {
+      drawerRef.current?.focus();
+    }, 10);
     const handleKey = (e) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKey);
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        prevFocus.focus();
+      }
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
@@ -21,13 +34,19 @@ export function Drawer({ isOpen, onClose, title, subtitle, widthClass = 'max-w-l
       }}
     >
       <div
-        className={`w-full ${widthClass} bg-white h-full border-l border-[#e2e1dc] shadow-[-20px_0_50px_-15px_rgba(17,18,20,0.18)] flex flex-col animate-drawer-in`}
+        ref={drawerRef}
+        tabIndex={-1}
+        className={`w-full ${widthClass} bg-white h-full border-l border-[#e2e1dc] shadow-[-20px_0_50px_-15px_rgba(17,18,20,0.18)] flex flex-col animate-drawer-in focus:outline-none`}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={titleId}
       >
         <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-[#ecebe6] bg-[#fafaf8] shrink-0">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold font-display text-[#111214] tracking-[-0.015em] truncate">
+            <h2
+              id={titleId}
+              className="text-base font-semibold font-display text-[#111214] tracking-[-0.015em] truncate"
+            >
               {title}
             </h2>
             {subtitle && <p className="text-xs text-stone-500 mt-0.5 truncate">{subtitle}</p>}

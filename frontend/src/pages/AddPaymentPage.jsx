@@ -1,4 +1,4 @@
-import { CheckCircle2, Plus, UploadCloud } from 'lucide-react';
+import { Plus, UploadCloud } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExtractedDetailsSection } from '../components/add-payment/ExtractedDetailsSection';
@@ -8,12 +8,14 @@ import { ScreenshotUploadSection } from '../components/add-payment/ScreenshotUpl
 import { StudentMatchingSection } from '../components/add-payment/StudentMatchingSection';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
+import { CheckmarkDraw } from '../components/common/CheckmarkDraw';
 import { EmptyState } from '../components/common/EmptyState';
 import { LoadingState } from '../components/common/LoadingState';
 import { PageHeader } from '../components/layout/PageHeader';
 import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import { useCoachingData } from '../hooks/useCoachingData';
+import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { usePermissions } from '../hooks/usePermissions';
 import { useToast } from '../hooks/useToast';
 import { aiExtractorService, findMatchingStudents } from '../services/aiExtractorService';
@@ -22,6 +24,10 @@ import { storageService } from '../services/storageService';
 import { formatINR } from '../utils/currency';
 import { formatMonthKey } from '../utils/date';
 import { ACTIVE_SESSION_MONTHS, getStudentMonthFeeStatus } from '../utils/feeCalculator';
+import {
+  computeImageFingerprint,
+  findDuplicateScreenshotMatch,
+} from '../utils/imageFingerprint';
 
 const EMPTY_EXTRACTED = {
   studentName: '',
@@ -71,8 +77,17 @@ function buildAutoAllocations(outstandingMonths, totalAmount, paymentDate = '202
 
 export function AddPaymentPage() {
   const { user, accessToken } = useAuth();
+  const { flags } = useFeatureFlags();
   const { canRecordPayments, canViewPayments } = usePermissions();
-  const { students, batches, payments, settings, recordAllocatedPayment } = useCoachingData();
+  const {
+    students,
+    batches,
+    payments,
+    screenshots,
+    settings,
+    recordAllocatedPayment,
+    addScreenshotItem,
+  } = useCoachingData();
   const { addToast } = useToast();
 
   const [selectedFile, setSelectedFile] = useState(null);
@@ -97,6 +112,8 @@ export function AddPaymentPage() {
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [allocationsMap, setAllocationsMap] = useState({});
   const [confirmedResult, setConfirmedResult] = useState(null);
+  const [imageFingerprint, setImageFingerprint] = useState(null);
+  const [duplicateScreenshotMatch, setDuplicateScreenshotMatch] = useState(null);
 
   const resetAnalysisState = () => {
     setHasAnalysis(false);
@@ -109,6 +126,7 @@ export function AddPaymentPage() {
     setUploadId(null);
     setSelectedStudentId('');
     setAllocationsMap({});
+    setDuplicateScreenshotMatch(null);
   };
 
   const simulateUploadProgress = async () => {
@@ -130,7 +148,29 @@ export function AddPaymentPage() {
     setFileSizeBytes(file.size);
     const dataUrl = await readFileAsDataUrl(file);
     setImagePreview(dataUrl);
+    setImageFingerprint(null);
+    setDuplicateScreenshotMatch(null);
     await simulateUploadProgress();
+
+    const fingerprint = await computeImageFingerprint({ file, dataUrl });
+    setImageFingerprint(fingerprint);
+    if (flags.visualDuplicateGuard) {
+      const dupMatch = await findDuplicateScreenshotMatch({
+        fingerprint,
+        payments,
+        screenshots,
+        students,
+      });
+      setDuplicateScreenshotMatch(dupMatch);
+      if (dupMatch) {
+        addToast({
+          type: 'error',
+          title: 'Screenshot already used',
+          message: `${dupMatch.reason} (${dupMatch.paymentId})`,
+        });
+      }
+    }
+
     try {
       const uploaded = await storageService.uploadPaymentScreenshot({ file, user });
       setScreenshotPath(uploaded.screenshotPath);
@@ -154,7 +194,28 @@ export function AddPaymentPage() {
       ext,
     });
     setScreenshotPath(objectPath);
+    setImageFingerprint(null);
+    setDuplicateScreenshotMatch(null);
     await simulateUploadProgress();
+
+    const fingerprint = await computeImageFingerprint({ dataUrl: preset.imageUrl });
+    setImageFingerprint(fingerprint);
+    if (flags.visualDuplicateGuard) {
+      const dupMatch = await findDuplicateScreenshotMatch({
+        fingerprint,
+        payments,
+        screenshots,
+        students,
+      });
+      setDuplicateScreenshotMatch(dupMatch);
+      if (dupMatch) {
+        addToast({
+          type: 'error',
+          title: 'Screenshot already used',
+          message: `${dupMatch.reason} (${dupMatch.paymentId})`,
+        });
+      }
+    }
   };
 
   const handleRemoveImage = () => {
@@ -162,11 +223,17 @@ export function AddPaymentPage() {
     setPresetData(null);
     setImagePreview('');
     setScreenshotPath('');
+    setImageFingerprint(null);
     setFileName('');
     setFileSizeBytes(0);
     setUploadProgress(0);
     setConfirmedResult(null);
     resetAnalysisState();
+    addToast({
+      type: 'info',
+      title: 'Screenshot removed',
+      message: 'Select a new receipt screenshot whenever you are ready.',
+    });
   };
 
   const getOutstandingForStudent = (student) => {
@@ -178,6 +245,15 @@ export function AddPaymentPage() {
 
   const handleAnalyzeScreenshot = async () => {
     if (!imagePreview) return;
+    if (!flags.aiScreenshotIntake) {
+      setAnalysisError('AI Screenshot Extraction is currently disabled by your feature flags.');
+      addToast({
+        type: 'info',
+        title: 'Feature flag disabled',
+        message: 'Enable WhatsApp AI Receipt Extraction in Settings → Feature Flags to run analysis.',
+      });
+      return;
+    }
     setIsAnalyzing(true);
     setAnalysisError('');
     setConfirmedResult(null);
@@ -188,10 +264,25 @@ export function AddPaymentPage() {
         batches,
         accessToken,
         presetExtraction: presetData?.mockExtraction || null,
+        imageFingerprint,
+        duplicateScreenshotMatch,
       });
 
       if (result.uploadId) setUploadId(result.uploadId);
       if (result.screenshotPath) setScreenshotPath(result.screenshotPath);
+      if (result.duplicateScreenshot && !duplicateScreenshotMatch) {
+        setDuplicateScreenshotMatch({
+          isDuplicate: true,
+          matchType: 'backend_match',
+          similarityPct: 100,
+          reason:
+            result.duplicateScreenshotReason ||
+            'Backend matched this screenshot to an already-submitted payment.',
+          paymentId: result.matchedPreviousPaymentId || 'Previous payment',
+          studentName: result.extracted?.studentName || 'Registered Student',
+          utr: result.extracted?.transactionId || '',
+        });
+      }
       setConfidence(result.confidence);
       setExtractionWarnings(result.warnings || []);
       setExtracted(result.extracted);
@@ -292,7 +383,7 @@ export function AddPaymentPage() {
   );
 
   const handleConfirmPayment = async () => {
-    if (!selectedStudent || isDuplicateTxn) return;
+    if (!selectedStudent || isDuplicateTxn || duplicateScreenshotMatch) return;
 
     const allocations = outstandingMonths
       .map((m) => ({
@@ -357,6 +448,7 @@ export function AddPaymentPage() {
           recordedBy: backendPayment?.payment?.recorded_by || user?.name || 'Staff',
           screenshotPath: backendPayment?.payment?.screenshot_path || screenshotPath,
           screenshotUrl: imagePreview,
+          screenshotFingerprint: imageFingerprint,
           uploadId,
           senderName: confirmPayload.senderName,
           notes: confirmPayload.notes,
@@ -366,6 +458,25 @@ export function AddPaymentPage() {
 
       if (result.items.length > 0) {
         const displayPaymentId = backendPayment?.payment?.payment_id || result.paymentId;
+        if (imageFingerprint) {
+          addScreenshotItem({
+            id: uploadId || `scr-${Date.now()}`,
+            fileName: fileName || 'whatsapp_receipt.png',
+            uploadedAt: new Date().toISOString(),
+            uploadedBy: user?.name || 'Teacher',
+            status: 'verified',
+            matchedPaymentId: displayPaymentId,
+            imageUrl: imagePreview,
+            fingerprint: imageFingerprint,
+            extracted: {
+              amount: Number(extracted.amount),
+              utr: confirmPayload.transactionId,
+              paymentDate: confirmPayload.transactionDate,
+              payerName: confirmPayload.senderName,
+              matchedStudentId: selectedStudent.id,
+            },
+          });
+        }
         setConfirmedResult({
           paymentId: displayPaymentId,
           studentName: selectedStudent.name,
@@ -396,10 +507,10 @@ export function AddPaymentPage() {
         description="Upload a WhatsApp screenshot, review extraction, match a registered student, and allocate across one or more fee months."
       />
 
-      {/* Horizontal 5-Step Progress Indicator */}
+      {/* Responsive 5-Step Progress Indicator */}
       {!confirmedResult && (
-        <div className="bg-white rounded-2xl border border-[#e6e5e0] px-5 py-3.5 shadow-[0_1px_2px_rgba(17,18,20,0.025)] overflow-x-auto">
-          <div className="flex items-center justify-between gap-2 min-w-[540px]">
+        <div className="bg-white rounded-2xl border border-[#e6e5e0] px-4 sm:px-5 py-3.5 shadow-[0_1px_2px_rgba(17,18,20,0.025)]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             {[
               { num: '01', label: 'Upload Screenshot', done: Boolean(imagePreview) },
               { num: '02', label: 'Extract Details', done: hasAnalysis },
@@ -410,33 +521,35 @@ export function AddPaymentPage() {
                 done: Object.values(allocationsMap).some((v) => Number(v) > 0),
               },
               { num: '05', label: 'Confirm Receipt', done: Boolean(confirmedResult) },
-            ].map((step, idx, arr) => (
-              <div key={step.num} className="flex items-center gap-2 flex-1 last:flex-none">
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`w-6 h-6 rounded-lg font-mono text-[11px] font-semibold flex items-center justify-center tabular-nums transition-colors ${
-                      step.done
-                        ? 'bg-[#111214] text-white'
-                        : 'bg-[#f4f4f1] text-stone-500 border border-[#e2e1dc]'
-                    }`}
-                  >
-                    {step.done ? '✓' : step.num}
-                  </span>
-                  <span
-                    className={`text-xs font-medium whitespace-nowrap ${
-                      step.done ? 'text-[#111214]' : 'text-stone-500'
-                    }`}
-                  >
-                    {step.label}
-                  </span>
-                </div>
-                {idx < arr.length - 1 && (
-                  <div
-                    className={`h-px flex-1 mx-2 ${
-                      step.done ? 'bg-[#111214]' : 'bg-[#e6e5e0]'
-                    }`}
-                  />
-                )}
+            ].map((step) => (
+              <div
+                key={step.num}
+                className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 border transition-colors ${
+                  step.done
+                    ? 'border-[#111214]/20 bg-[#fafaf8]'
+                    : 'border-transparent bg-transparent'
+                }`}
+              >
+                <span
+                  className={`w-6 h-6 rounded-lg font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 tabular-nums transition-colors ${
+                    step.done
+                      ? 'bg-[#111214] text-white'
+                      : 'bg-[#f4f4f1] text-stone-500 border border-[#e2e1dc]'
+                  }`}
+                >
+                  {step.done ? (
+                    <CheckmarkDraw size={13} strokeWidth={4} withCircle={false} className="text-white" />
+                  ) : (
+                    step.num
+                  )}
+                </span>
+                <span
+                  className={`text-xs font-medium truncate ${
+                    step.done ? 'text-[#111214]' : 'text-stone-500'
+                  }`}
+                >
+                  {step.label}
+                </span>
               </div>
             ))}
           </div>
@@ -447,8 +560,8 @@ export function AddPaymentPage() {
         <Card className="border-emerald-300 bg-emerald-50/40">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-5 h-5" />
+              <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckmarkDraw size={28} strokeWidth={3} className="text-emerald-700" />
               </div>
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-slate-900">
@@ -510,6 +623,7 @@ export function AddPaymentPage() {
               isUploading={isUploading}
               isAnalyzing={isAnalyzing}
               hasAnalysis={hasAnalysis}
+              duplicateScreenshotMatch={duplicateScreenshotMatch}
               onSelectFile={handleSelectFile}
               onSelectPreset={handleSelectPreset}
               onRemoveImage={handleRemoveImage}
@@ -540,6 +654,7 @@ export function AddPaymentPage() {
                   confidence={confidence}
                   extractionWarnings={extractionWarnings}
                   isDuplicateTxn={isDuplicateTxn}
+                  duplicateScreenshotMatch={duplicateScreenshotMatch}
                   onChangeField={handleFieldChange}
                 />
 
@@ -576,6 +691,7 @@ export function AddPaymentPage() {
                   outstandingMonths={outstandingMonths}
                   allocationsMap={allocationsMap}
                   isDuplicateTxn={isDuplicateTxn}
+                  duplicateScreenshotMatch={duplicateScreenshotMatch}
                   canRecordPayments={canRecordPayments}
                   isSubmitting={isSubmitting}
                   confirmError={confirmError}

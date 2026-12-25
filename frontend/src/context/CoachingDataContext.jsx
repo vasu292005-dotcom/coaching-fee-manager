@@ -219,6 +219,53 @@ export function CoachingDataProvider({ children }) {
     [accessToken],
   );
 
+  const deleteStudent = useCallback(
+    async (studentId) => {
+      if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+        try {
+          await studentService.deleteStudentApi(studentId);
+        } catch (err) {
+          if (!env.useMockData || !err?.isNetworkError) throw err;
+        }
+      }
+
+      setState((prev) => ({
+        ...prev,
+        students: prev.students.filter((s) => s.id !== studentId),
+      }));
+      return true;
+    },
+    [accessToken],
+  );
+
+  const restoreStudentSnapshot = useCallback(
+    async (snapshot) => {
+      if (!snapshot) return null;
+      if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+        try {
+          const recreated = await studentService.createStudentApi({
+            ...snapshot,
+            guardianConsent: snapshot.guardianConsent ?? true,
+          });
+          setState((prev) => ({
+            ...prev,
+            students: [recreated, ...prev.students.filter((s) => s.id !== recreated.id)],
+          }));
+          return recreated;
+        } catch (err) {
+          if (!env.useMockData || !err?.isNetworkError) throw err;
+        }
+      }
+
+      setState((prev) => {
+        if (prev.students.some((s) => s.id === snapshot.id)) return prev;
+        return { ...prev, students: [snapshot, ...prev.students] };
+      });
+      return snapshot;
+    },
+    [accessToken],
+  );
+
   const addBatch = useCallback(
     async (formValues) => {
       if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
@@ -291,6 +338,31 @@ export function CoachingDataProvider({ children }) {
         };
       });
       return deleted;
+    },
+    [accessToken],
+  );
+
+  const restoreBatchSnapshot = useCallback(
+    async (snapshot) => {
+      if (!snapshot) return null;
+      if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+        try {
+          const recreated = await batchService.createBatchApi(snapshot);
+          setState((prev) => ({
+            ...prev,
+            batches: [...prev.batches.filter((b) => b.id !== recreated.id), recreated],
+          }));
+          return recreated;
+        } catch (err) {
+          if (!env.useMockData || !err?.isNetworkError) throw err;
+        }
+      }
+
+      setState((prev) => {
+        if (prev.batches.some((b) => b.id === snapshot.id)) return prev;
+        return { ...prev, batches: [...prev.batches, snapshot] };
+      });
+      return snapshot;
     },
     [accessToken],
   );
@@ -535,9 +607,12 @@ export function CoachingDataProvider({ children }) {
         refreshData,
         addStudent,
         updateStudent,
+        deleteStudent,
+        restoreStudentSnapshot,
         addBatch,
         updateBatch,
         deleteBatch,
+        restoreBatchSnapshot,
         assignStudentToBatch,
         addScheduleSlot,
         deleteScheduleSlot,

@@ -9,13 +9,14 @@ export function ToastProvider({ children }) {
   }, []);
 
   const addToast = useCallback(
-    ({ title, message, type = 'success', duration = 3800 }) => {
+    ({ title, message, type = 'success', duration = null, action = null }) => {
+      const resolvedDuration = duration !== null ? duration : action ? 6500 : 3800;
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      setToasts((prev) => [...prev, { id, title, message, type }]);
-      if (duration > 0) {
+      setToasts((prev) => [...prev, { id, title, message, type, action }]);
+      if (resolvedDuration > 0) {
         setTimeout(() => {
           removeToast(id);
-        }, duration);
+        }, resolvedDuration);
       }
       return id;
     },

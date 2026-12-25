@@ -1,3 +1,4 @@
+import re
 import threading
 from datetime import date, datetime, timezone
 from typing import Optional
@@ -417,13 +418,17 @@ def _to_payment_response(record: dict) -> PaymentResponse:
     )
 
 
+def _normalize_utr(value: Optional[str]) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (value or "").strip().upper())
+
+
 def has_duplicate_transaction_id(
     transaction_id: str,
     owner_id: Optional[str] = None,
     access_token: Optional[str] = None,
 ) -> bool:
-    normalized = transaction_id.strip().upper()
-    if not normalized or normalized == "CASH (N/A)":
+    normalized = _normalize_utr(transaction_id)
+    if not normalized or normalized == "CASHNA":
         return False
 
     settings = get_settings()
@@ -441,12 +446,12 @@ def has_duplicate_transaction_id(
             )
             or []
         )
-        return any(str(r.get("transaction_id") or "").strip().upper() == normalized for r in rows)
+        return any(_normalize_utr(str(r.get("transaction_id") or "")) == normalized for r in rows)
 
     return any(
         (owner_id is None or p.get("owner_id") == owner_id)
         and p["status"] != "reversed"
-        and str(p.get("transaction_id", "")).strip().upper() == normalized
+        and _normalize_utr(str(p.get("transaction_id", ""))) == normalized
         for p in mock_store.PAYMENTS
     )
 
@@ -491,6 +496,52 @@ def confirm_allocated_payment(
                 f"Duplicate Transaction ID '{payload.transaction_id}' already exists.",
                 details={"duplicate_transaction_id": True},
             )
+
+        # Reject duplicate screenshot re-submissions (same file or visual match already confirmed)
+        if payload.image_sha256 or payload.upload_id:
+            from app.services.screenshot_service import _compare_backend_fingerprints
+
+            current_fp = {"sha256": payload.image_sha256 or ""}
+            if payload.upload_id:
+                curr_row = getattr(
+                    client.table("uploads")
+                    .select("extracted_data")
+                    .eq("id", payload.upload_id)
+                    .eq("owner_id", resolved_owner_id)
+                    .maybe_single()
+                    .execute(),
+                    "data",
+                    None,
+                )
+                if isinstance(curr_row, dict) and isinstance(curr_row.get("extracted_data"), dict):
+                    stored_fp = curr_row["extracted_data"].get("_fingerprint")
+                    if isinstance(stored_fp, dict):
+                        current_fp = {**stored_fp, "sha256": payload.image_sha256 or stored_fp.get("sha256", "")}
+
+            confirmed_uploads = (
+                getattr(
+                    client.table("uploads")
+                    .select("id, extracted_data")
+                    .eq("owner_id", resolved_owner_id)
+                    .eq("processing_status", "confirmed")
+                    .execute(),
+                    "data",
+                    None,
+                )
+                or []
+            )
+            for cu in confirmed_uploads:
+                if payload.upload_id and str(cu.get("id")) == payload.upload_id:
+                    continue
+                ext = cu.get("extracted_data") or {}
+                old_fp = ext.get("_fingerprint") if isinstance(ext, dict) else None
+                matched = _compare_backend_fingerprints(current_fp, old_fp or {})
+                if matched:
+                    reason, _ = matched
+                    raise ConflictError(
+                        f"Duplicate Screenshot rejected: {reason}",
+                        details={"duplicate_screenshot": True},
+                    )
 
         requested_lines = payload.allocations or [
             AllocationLineRequest(
@@ -610,6 +661,45 @@ def confirm_allocated_payment(
                 details={"duplicate_transaction_id": True},
             )
 
+        if payload.image_sha256 or payload.upload_id:
+            from app.services.screenshot_service import _compare_backend_fingerprints
+
+            current_upload = (
+                next(
+                    (
+                        rec
+                        for rec in mock_store.UPLOADS
+                        if rec.get("id") == payload.upload_id and rec.get("owner_id") == owner
+                    ),
+                    None,
+                )
+                if payload.upload_id
+                else None
+            )
+            current_fp = dict(current_upload.get("fingerprint") or {}) if current_upload else {}
+            if payload.image_sha256:
+                current_fp["sha256"] = payload.image_sha256
+
+            reversed_upload_ids = {
+                p.get("upload_id")
+                for p in mock_store.PAYMENTS
+                if p.get("owner_id") == owner and p.get("status") == "reversed" and p.get("upload_id")
+            }
+            for rec in mock_store.UPLOADS:
+                if rec.get("owner_id") != owner or rec.get("processing_status") != "confirmed":
+                    continue
+                if rec.get("id") in reversed_upload_ids:
+                    continue
+                if payload.upload_id and rec.get("id") == payload.upload_id:
+                    continue
+                matched = _compare_backend_fingerprints(current_fp, rec.get("fingerprint") or {})
+                if matched:
+                    reason, _ = matched
+                    raise ConflictError(
+                        f"Duplicate Screenshot rejected: {reason}",
+                        details={"duplicate_screenshot": True},
+                    )
+
         requested_lines = payload.allocations
         if not requested_lines:
             if not payload.fee_month:
@@ -679,6 +769,13 @@ def confirm_allocated_payment(
             "notes": payload.notes or f"Confirmed by {recorded_by}.",
         }
         mock_store.PAYMENTS.insert(0, new_payment)
+        if payload.upload_id:
+            for rec in mock_store.UPLOADS:
+                if rec.get("id") == payload.upload_id and rec.get("owner_id") == owner:
+                    rec["processing_status"] = "confirmed"
+                    rec["payment_id"] = new_payment["payment_id"]
+                    if payload.image_sha256:
+                        rec.setdefault("fingerprint", {})["sha256"] = payload.image_sha256
 
         created_alloc_responses: list[AllocationLineResponse] = []
         for due_row, alloc_amount in validated_allocs:

@@ -12,11 +12,12 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { SIDEBAR_NAV_ITEMS } from '../../config/navigation';
 import { useCoachingData } from '../../hooks/useCoachingData';
 import { usePermissions } from '../../hooks/usePermissions';
 import { computePendingDues } from '../../utils/feeCalculator';
+import { AppLogo } from '../common/AppLogo';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -139,19 +140,22 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
     <div className="flex flex-col h-full bg-[#f3f3f0] text-[#111214] border-r border-[#e6e5e0]">
       {/* Brand / Logo */}
       <div className="h-15 flex items-center justify-between px-3.5 border-b border-[#e6e5e0] shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#111214] text-white flex items-center justify-center font-bold font-display text-xs shrink-0 shadow-xs">
-            CF
-          </div>
+        <Link
+          to="/dashboard"
+          onClick={isMobileDrawer ? onCloseMobile : undefined}
+          aria-label="Go to Dashboard"
+          className="flex items-center gap-2.5 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111214]"
+        >
+          <AppLogo size="md" />
           {(!collapsed || isMobileDrawer) && (
             <div className="min-w-0">
               <p className="text-[13px] font-semibold font-display text-[#111214] truncate tracking-[-0.015em]">
                 {settings.centreName || 'Coaching Fee Manager'}
               </p>
-              <p className="text-[11px] text-stone-500 truncate">Class 11th &amp; 12th</p>
+              <p className="text-[11px] text-stone-600 truncate">Class 11th &amp; 12th</p>
             </div>
           )}
-        </div>
+        </Link>
 
         {isMobileDrawer ? (
           <button
@@ -186,7 +190,7 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
           return (
             <div key={group.id} className="space-y-1">
               {(!collapsed || isMobileDrawer) && (
-                <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.07em] text-stone-400">
+                <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.07em] text-stone-600">
                   {group.label}
                 </p>
               )}

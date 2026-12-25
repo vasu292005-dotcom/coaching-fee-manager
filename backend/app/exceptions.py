@@ -2,6 +2,7 @@ from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from app.services.error_tracking import capture_exception
 
 
 class AppException(Exception):
@@ -115,14 +116,21 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unhandled_exception_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        capture_exception(
+            exc,
+            request_id=request_id,
+            path=request.url.path,
+            method=request.method,
+        )
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={
                 "error": {
                     "code": "INTERNAL_SERVER_ERROR",
                     "message": "An unexpected internal error occurred.",
-                    "details": None,
+                    "details": {"request_id": request_id} if request_id else None,
                 }
             },
         )

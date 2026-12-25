@@ -240,6 +240,44 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const deleteAccountData = useCallback(async () => {
+    const teacherId = user?.id;
+    if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+      try {
+        await apiClient.delete('/api/auth/me/data', { accessToken });
+      } catch (err) {
+        if (!env.useMockData || !err?.isNetworkError) {
+          throw err;
+        }
+      }
+    }
+
+    if (supabase && teacherId) {
+      for (const table of [
+        'payment_allocations',
+        'payments',
+        'fee_dues',
+        'uploads',
+        'schedules',
+        'students',
+        'batches',
+      ]) {
+        await supabase.from(table).delete().eq('owner_id', teacherId).then(() => {});
+      }
+    }
+
+    try {
+      if (teacherId) {
+        localStorage.removeItem(`cfm_teacher_workspace_v8_${teacherId}`);
+      }
+      localStorage.removeItem('cfm_cookie_consent_v1');
+    } catch {
+      // Ignore storage cleanup errors
+    }
+
+    await logout();
+  }, [user, accessToken, logout]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -251,6 +289,7 @@ export function AuthProvider({ children }) {
         verifyOtp,
         updateProfileName,
         logout,
+        deleteAccountData,
       }}
     >
       {children}

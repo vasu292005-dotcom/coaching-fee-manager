@@ -117,12 +117,15 @@ const LABELS = {
 
 export function Badge({ variant = 'recorded', children, className = '', showDot = true }) {
   const cfg = STYLES[variant] || STYLES.recorded;
+  const fallbackLabel =
+    LABELS[variant] || (/^\d+(st|nd|rd|th)$/i.test(String(variant || '')) ? `Class ${variant}` : variant);
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium ring-1 ring-inset whitespace-nowrap leading-4 ${cfg.pill} ${className}`}
     >
       {showDot && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} aria-hidden="true" />}
-      {children || LABELS[variant] || variant}
+      {children || fallbackLabel}
     </span>
   );
 }

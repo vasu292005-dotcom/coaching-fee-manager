@@ -97,6 +97,9 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
     if (!form.name.trim()) {
       next.name = 'Batch name is required.';
     }
+    if (!form.classLevel.trim()) {
+      next.classLevel = 'Class / course is required.';
+    }
     if (form.daysOfClasses.length === 0) {
       next.daysOfClasses = 'Select at least one class day.';
     }
@@ -104,7 +107,11 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
       next.time = 'End time must be later than start time.';
     }
     if (!isValidAmount(form.monthlyFee)) {
-      next.monthlyFee = 'Monthly fee must be greater than ₹0.';
+      next.monthlyFee = 'Fee amount must be greater than ₹0.';
+    }
+    const cap = Number(form.capacity);
+    if (!Number.isFinite(cap) || cap < 1 || cap > 500) {
+      next.capacity = 'Seat capacity must be between 1 and 500.';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -115,6 +122,7 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
     if (!validate()) return;
     onSave({
       ...form,
+      classLevel: form.classLevel.trim(),
       batchCode: form.batchCode.trim().toUpperCase(),
       monthlyFee: Number(form.monthlyFee),
       capacity: Number(form.capacity) || 30,
@@ -129,8 +137,25 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
         : 'border-[#e2e1dc] focus:border-[#111214] focus:ring-[#111214]/8'
     }`;
 
+  const errorList = Object.values(errors).filter(Boolean);
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      {errorList.length > 0 && (
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1"
+        >
+          <p className="font-semibold">
+            Please fix {errorList.length} field{errorList.length === 1 ? '' : 's'} before saving:
+          </p>
+          <ul className="list-disc list-inside space-y-0.5">
+            {errorList.slice(0, 4).map((msg) => (
+              <li key={msg}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -161,15 +186,21 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Class</label>
-          <select
+          <label htmlFor="batch-class-input" className="block text-xs font-medium text-slate-700 mb-1">
+            Class / Course <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="batch-class-input"
+            type="text"
+            maxLength={40}
             value={form.classLevel}
             onChange={(e) => handleClassChange(e.target.value)}
+            placeholder="e.g., 9th, 10th, 11th, 12th, JEE"
             className={inputClass('classLevel')}
-          >
-            <option value="11th">Class 11th</option>
-            <option value="12th">Class 12th</option>
-          </select>
+          />
+          {errors.classLevel && (
+            <p className="text-[11px] text-red-600 mt-1">{errors.classLevel}</p>
+          )}
         </div>
 
         <div>
@@ -299,10 +330,13 @@ function BatchFormContent({ teachers, batches, initialBatch, onClose, onSave }) 
           <input
             type="number"
             min="1"
+            max="500"
             value={form.capacity}
             onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+            aria-invalid={Boolean(errors.capacity)}
             className={`${inputClass('capacity')} tabular-nums`}
           />
+          {errors.capacity && <p className="text-[11px] text-red-600 mt-1">{errors.capacity}</p>}
         </div>
       </div>
 

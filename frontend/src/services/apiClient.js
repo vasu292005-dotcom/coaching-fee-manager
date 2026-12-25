@@ -1,5 +1,6 @@
 import { env } from '../config/env';
 import { supabase } from '../lib/supabaseClient';
+import { errorTracker } from './errorTracker';
 
 const apiAuthHooks = {
   getAccessToken: null,
@@ -35,13 +36,17 @@ export class ApiError extends Error {
 }
 
 export function getApiBaseUrl() {
-  return String(env.apiBaseUrl || 'http://127.0.0.1:8000').replace(/\/+$/, '');
+  return String(env.apiBaseUrl ?? '').trim().replace(/\/+$/, '');
 }
 
 function buildApiUrl(path, query = null) {
   const base = getApiBaseUrl();
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const url = new URL(`${base}${cleanPath}`);
+  const originFallback =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost';
+  const url = base ? new URL(`${base}${cleanPath}`) : new URL(cleanPath, originFallback);
 
   if (query && typeof query === 'object') {
     Object.entries(query).forEach(([key, value]) => {
@@ -50,7 +55,7 @@ function buildApiUrl(path, query = null) {
       }
     });
   }
-  return url.toString();
+  return base ? url.toString() : `${url.pathname}${url.search}`;
 }
 
 async function resolveAccessToken(explicitToken) {
@@ -177,6 +182,10 @@ export async function apiRequest(
       details: info.details,
       isNetworkError: false,
     });
+
+    if (response.status >= 500) {
+      errorTracker.captureError(error, { source: `api:${method}:${path}` });
+    }
 
     if (response.status === 401 && apiAuthHooks.onUnauthorized) {
       apiAuthHooks.onUnauthorized(error);

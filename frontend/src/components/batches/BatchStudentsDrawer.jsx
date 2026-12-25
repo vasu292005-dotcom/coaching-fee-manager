@@ -2,6 +2,7 @@ import { UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { formatTime12h } from '../../services/batchService';
 import { formatINR } from '../../utils/currency';
+import { toTelHref } from '../../utils/validators';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
 import { Drawer } from '../common/Drawer';
@@ -122,7 +123,14 @@ export function BatchStudentsDrawer({
                       <Badge variant={student.status} />
                     </div>
                     <p className="text-xs text-slate-500 tabular-nums mt-0.5">
-                      {student.rollNo} · Parent: {student.guardianName} ({student.guardianPhone})
+                      {student.rollNo} · Parent: {student.guardianName} (
+                      <a
+                        href={toTelHref(student.guardianPhone)}
+                        className="text-emerald-700 hover:underline"
+                      >
+                        {student.guardianPhone}
+                      </a>
+                      )
                     </p>
                   </div>
 

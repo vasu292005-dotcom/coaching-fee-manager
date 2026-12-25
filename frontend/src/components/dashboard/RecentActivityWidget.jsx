@@ -54,8 +54,8 @@ export function RecentActivityWidget({ activities }) {
                   <p className="text-xs text-stone-500 mt-0.5 leading-relaxed">{item.detail}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <p className="text-[11px] font-mono text-stone-500">{item.timestamp}</p>
-                  <p className="text-[11px] text-stone-400 mt-0.5">{item.actor}</p>
+                  <p className="text-[11px] font-mono text-stone-600">{item.timestamp}</p>
+                  <p className="text-[11px] text-stone-600 mt-0.5">{item.actor}</p>
                 </div>
               </div>
             );

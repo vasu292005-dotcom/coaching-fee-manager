@@ -1,7 +1,8 @@
-import { Copy, ExternalLink } from 'lucide-react';
+import { Copy, ExternalLink, Phone } from 'lucide-react';
 import { feeService } from '../../services/feeService';
 import { formatINR } from '../../utils/currency';
 import { formatMonthKey } from '../../utils/date';
+import { toTelHref } from '../../utils/validators';
 import { Button } from '../common/Button';
 import { Modal } from '../common/Modal';
 
@@ -43,6 +44,13 @@ export function WhatsAppReminderModal({ due, settings, onClose, onCopied }) {
         </div>
 
         <div className="flex flex-wrap justify-end gap-2.5">
+          <a
+            href={toTelHref(due.guardianPhone)}
+            className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-lg text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          >
+            <Phone className="w-4 h-4 text-slate-500" />
+            Call Parent
+          </a>
           <Button variant="secondary" onClick={handleCopy}>
             <Copy className="w-4 h-4" />
             Copy Message

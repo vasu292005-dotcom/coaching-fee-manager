@@ -35,7 +35,10 @@ def _to_batch_response(batch: dict, student_count: Optional[int] = None) -> Batc
 
 
 def _next_batch_code(class_level: str, owner_id: str) -> str:
-    prefix = "BATCH-12" if class_level == "12th" else "BATCH-11"
+    cleaned = "".join(ch for ch in (class_level or "") if ch.isalnum()).upper()
+    digits = "".join(ch for ch in cleaned if ch.isdigit())
+    token = digits[:4] if digits else (cleaned[:4] or "GEN")
+    prefix = f"BATCH-{token}"
     existing_codes = {
         str(b.get("code") or "").upper()
         for b in mock_store.BATCHES.values()

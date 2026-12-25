@@ -1,12 +1,14 @@
 import { AlertTriangle, Bot, ShieldAlert } from 'lucide-react';
 import { Badge } from '../common/Badge';
 import { Card, CardHeader } from '../common/Card';
+import { TextDecode } from '../common/TextDecode';
 
 export function ExtractedDetailsSection({
   extracted,
   confidence,
   extractionWarnings = [],
   isDuplicateTxn,
+  duplicateScreenshotMatch = null,
   onChangeField,
 }) {
   const missingFields = [
@@ -30,13 +32,22 @@ export function ExtractedDetailsSection({
   return (
     <Card>
       <CardHeader
-        title="2. Extracted Payment Details (Mock Simulation)"
-        subtitle="Simulated local extraction — no real AI API is connected in this phase"
+        title="2. Extracted Payment Details"
+        subtitle={
+          <TextDecode
+            text={
+              extracted.transactionId
+                ? `UTR ${extracted.transactionId} decoded · Verify all fields before allocation`
+                : 'Extraction complete — fill any unreadable fields manually'
+            }
+            triggerKey={`${extracted.transactionId}-${confidence}`}
+          />
+        }
         action={
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-800">
               <Bot className="w-3.5 h-3.5" />
-              Mock AI · {Math.round((confidence || 0.88) * 100)}%
+              AI · {Math.round((confidence || 0.88) * 100)}%
             </span>
             <Badge variant={extracted.paymentStatus || 'needs_verification'} />
           </div>
@@ -44,6 +55,21 @@ export function ExtractedDetailsSection({
       />
 
       {/* Extraction Warnings */}
+      {duplicateScreenshotMatch && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 p-3 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-900"
+        >
+          <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            <strong>Duplicate Screenshot Detected ({duplicateScreenshotMatch.similarityPct}% match):</strong>{' '}
+            This image or a re-captured screenshot of it was already used for{' '}
+            <span className="font-mono font-semibold">{duplicateScreenshotMatch.paymentId}</span> (
+            {duplicateScreenshotMatch.studentName}).
+          </span>
+        </div>
+      )}
+
       {isDuplicateTxn && (
         <div className="mb-4 flex items-start gap-2.5 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
           <ShieldAlert className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
@@ -83,15 +109,13 @@ export function ExtractedDetailsSection({
 
         <div>
           <label className="block text-xs font-medium text-stone-700 mb-1">Class</label>
-          <select
+          <input
+            type="text"
             value={extracted.classLevel}
             onChange={(e) => onChangeField('classLevel', e.target.value)}
+            placeholder="e.g., 10th, 11th, 12th, JEE"
             className="w-full h-9 px-3 text-sm rounded-lg border border-[#e2e1dc] bg-[#fafaf8] focus:bg-white transition-all focus:outline-none focus:ring-3 focus:ring-[#111214]/8 focus:border-[#111214]"
-          >
-            <option value="">Not detected</option>
-            <option value="11th">11th</option>
-            <option value="12th">12th</option>
-          </select>
+          />
         </div>
 
         <div>

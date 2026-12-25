@@ -391,3 +391,68 @@ def update_student(
         target["status"] = payload.status
 
     return _to_student_response(target)
+
+
+def delete_student(
+    owner_id: str,
+    student_id: str,
+    access_token: Optional[str] = None,
+) -> dict:
+    settings = get_settings()
+    client = _get_db_client(access_token)
+    if client is not None and not settings.use_mock_data:
+        existing = getattr(
+            client.table("students")
+            .select("id")
+            .eq("id", student_id)
+            .eq("owner_id", owner_id)
+            .maybe_single()
+            .execute(),
+            "data",
+            None,
+        )
+        if not existing:
+            raise NotFoundError("Student not found or belongs to another teacher.")
+
+        has_payments = (
+            getattr(
+                client.table("payments")
+                .select("id")
+                .eq("owner_id", owner_id)
+                .eq("student_id", student_id)
+                .limit(1)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        if has_payments:
+            raise ConflictError(
+                "Cannot delete a student with existing payment records. Mark them Inactive or delete workspace data."
+            )
+
+        client.table("fee_dues").delete().eq("owner_id", owner_id).eq("student_id", student_id).execute()
+        client.table("students").delete().eq("owner_id", owner_id).eq("id", student_id).execute()
+        return {"deleted": True, "id": student_id}
+
+    target = next((s for s in mock_store.STUDENTS if s["id"] == student_id), None)
+    if not target:
+        raise NotFoundError(f"Student '{student_id}' was not found.")
+    if target["owner_id"] != owner_id:
+        raise ForbiddenError("Cross-teacher access denied: student belongs to another teacher.")
+
+    has_payments = any(
+        p["owner_id"] == owner_id and p["student_id"] == student_id
+        for p in mock_store.PAYMENTS
+    )
+    if has_payments:
+        raise ConflictError(
+            "Cannot delete a student with existing payment records. Mark them Inactive or delete workspace data."
+        )
+
+    mock_store.STUDENTS[:] = [s for s in mock_store.STUDENTS if s["id"] != student_id]
+    mock_store.FEE_DUES[:] = [
+        d for d in mock_store.FEE_DUES if not (d.get("owner_id") == owner_id and d.get("student_id") == student_id)
+    ]
+    return {"deleted": True, "id": student_id}

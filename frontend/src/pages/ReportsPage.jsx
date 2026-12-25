@@ -21,7 +21,9 @@ import { ReportChartPanel } from '../components/reports/ReportChartPanel';
 import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import { useCoachingData } from '../hooks/useCoachingData';
+import { useToast } from '../hooks/useToast';
 import { reportService } from '../services/reportService';
+import { buildClassFilterOptions } from '../utils/classLevels';
 import { calculateRate, formatINR } from '../utils/currency';
 import { formatDate, formatMonthKey } from '../utils/date';
 import { exportToCsv } from '../utils/exportCsv';
@@ -38,8 +40,9 @@ const REPORT_TABS = [
 ];
 
 export function ReportsPage() {
-  const { user, accessToken } = useAuth();
+  const { user } = useAuth();
   const { students, batches, payments, settings, apiConnected } = useCoachingData();
+  const { addToast } = useToast();
 
   const [activeReport, setActiveReport] = useState('monthly');
   const [startDate, setStartDate] = useState('2026-04-01');
@@ -49,8 +52,7 @@ export function ReportsPage() {
   const [reportsLoading, setReportsLoading] = useState(false);
 
   useEffect(() => {
-    if (!user?.id) return undefined;
-    if (!apiConnected && !accessToken && env.useMockData) return undefined;
+    if (!user?.id || !apiConnected) return undefined;
 
     let cancelled = false;
     Promise.resolve().then(async () => {
@@ -67,8 +69,14 @@ export function ReportsPage() {
             classLevel: classFilter,
           }),
         ]);
-      } catch {
-        // Error notifications are handled by apiClient / CoachingDataContext
+      } catch (err) {
+        if (!cancelled && (!err?.isNetworkError || !env.useMockData)) {
+          addToast({
+            type: 'error',
+            title: 'Report sync warning',
+            message: err?.message || 'Showing locally calculated figures while backend sync retries.',
+          });
+        }
       } finally {
         if (!cancelled) setReportsLoading(false);
       }
@@ -77,7 +85,7 @@ export function ReportsPage() {
     return () => {
       cancelled = true;
     };
-  }, [user?.id, apiConnected, accessToken, startDate, endDate, classFilter]);
+  }, [user?.id, apiConnected, startDate, endDate, classFilter, addToast]);
 
   const queryOpts = useMemo(
     () => ({
@@ -168,6 +176,7 @@ export function ReportsPage() {
 
   const handleExportCsv = () => {
     const suffix = `${startDate || 'start'}_to_${endDate || 'end'}`;
+    let exportedCount = 0;
 
     if (activeReport === 'daily') {
       exportToCsv(
@@ -175,64 +184,67 @@ export function ReportsPage() {
         ['Date', 'Transactions', 'UPI & Bank (INR)', 'Cash (INR)', 'Total Collected (INR)'],
         dailyData.map((r) => [r.date, r.transactions, r.upiAndBank, r.cash, r.collected]),
       );
-      return;
-    }
-    if (activeReport === 'weekly') {
+      exportedCount = dailyData.length;
+    } else if (activeReport === 'weekly') {
       exportToCsv(
         `weekly-collection-report-${suffix}.csv`,
         ['Week Start', 'Transactions', 'UPI & Bank (INR)', 'Cash (INR)', 'Total Collected (INR)'],
         weeklyData.map((r) => [r.weekStart, r.transactions, r.upiAndBank, r.cash, r.collected]),
       );
-      return;
-    }
-    if (activeReport === 'monthly') {
+      exportedCount = weeklyData.length;
+    } else if (activeReport === 'monthly') {
       exportToCsv(
         `monthly-collection-report-${suffix}.csv`,
         ['Month', 'Expected (INR)', 'Collected (INR)', 'Pending (INR)', 'Collection Rate (%)'],
         monthlyData.map((r) => [r.monthLabel, r.expected, r.collected, r.pending, `${r.collectionRate}%`]),
       );
-      return;
-    }
-    if (activeReport === 'batch') {
+      exportedCount = monthlyData.length;
+    } else if (activeReport === 'batch') {
       exportToCsv(
         `batch-collection-report-${suffix}.csv`,
         ['Batch ID', 'Batch Name', 'Class', 'Active Students', 'Collected in Range (INR)', 'Session Expected (INR)', 'Pending (INR)', 'Rate (%)'],
         batchData.map((r) => [r.batchCode, r.batchName, r.classLevel, r.studentCount, r.collected, r.expected, r.pending, `${r.collectionRate}%`]),
       );
-      return;
-    }
-    if (activeReport === 'class') {
+      exportedCount = batchData.length;
+    } else if (activeReport === 'class') {
       exportToCsv(
         `class-collection-report-${suffix}.csv`,
         ['Class', 'Active Students', 'Collected in Range (INR)', 'Session Expected (INR)', 'Pending (INR)', 'Rate (%)'],
         classData.map((r) => [r.label, r.studentCount, r.collected, r.expected, r.pending, `${r.collectionRate}%`]),
       );
-      return;
-    }
-    if (activeReport === 'student') {
+      exportedCount = classData.length;
+    } else if (activeReport === 'student') {
       exportToCsv(
         `student-fee-report-${suffix}.csv`,
         ['Student ID', 'Student Name', 'Class', 'Batch', 'Session Expected (INR)', 'Paid in Range (INR)', 'Total Session Paid (INR)', 'Pending Balance (INR)', 'Status'],
         studentData.map((r) => [r.rollNo, r.studentName, r.classLevel, r.batchName, r.expected, r.paidInRange, r.totalPaid, r.pending, r.status]),
       );
-      return;
+      exportedCount = studentData.length;
+    } else {
+      exportToCsv(
+        `pending-fee-report-${suffix}.csv`,
+        ['Student ID', 'Student Name', 'Class', 'Batch', 'Fee Month', 'Total Due (INR)', 'Paid (INR)', 'Remaining Balance (INR)', 'Last Payment Date', 'Status'],
+        pendingData.map((r) => [
+          r.rollNo,
+          r.studentName,
+          r.classLevel,
+          r.batchName,
+          formatMonthKey(r.monthKey),
+          r.expected,
+          r.paid,
+          r.pending,
+          r.lastPaymentDate ? formatDate(r.lastPaymentDate) : 'No payments yet',
+          r.status,
+        ]),
+      );
+      exportedCount = pendingData.length;
     }
-    exportToCsv(
-      `pending-fee-report-${suffix}.csv`,
-      ['Student ID', 'Student Name', 'Class', 'Batch', 'Fee Month', 'Total Due (INR)', 'Paid (INR)', 'Remaining Balance (INR)', 'Last Payment Date', 'Status'],
-      pendingData.map((r) => [
-        r.rollNo,
-        r.studentName,
-        r.classLevel,
-        r.batchName,
-        formatMonthKey(r.monthKey),
-        r.expected,
-        r.paid,
-        r.pending,
-        r.lastPaymentDate ? formatDate(r.lastPaymentDate) : 'No payments yet',
-        r.status,
-      ]),
-    );
+
+    addToast({
+      type: 'success',
+      title: 'CSV report exported',
+      message: `Downloaded ${exportedCount} row(s) from the ${activeReport} report.`,
+    });
   };
 
   const tableConfigs = {
@@ -246,6 +258,19 @@ export function ReportsPage() {
         { key: 'cash', header: 'Cash', render: (r) => <span className="tabular-nums">{formatINR(r.cash)}</span> },
         { key: 'collected', header: 'Total Collected', render: (r) => <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-900">{r.label}</span>
+            <span className="font-bold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+            <span>{r.transactions} txn(s)</span>
+            <span>UPI/Bank: {formatINR(r.upiAndBank)}</span>
+            <span>Cash: {formatINR(r.cash)}</span>
+          </div>
+        </div>
+      ),
     },
     weekly: {
       rowKey: (r) => r.weekStart,
@@ -257,6 +282,21 @@ export function ReportsPage() {
         { key: 'cash', header: 'Cash', render: (r) => <span className="tabular-nums">{formatINR(r.cash)}</span> },
         { key: 'collected', header: 'Total Collected', render: (r) => <span className="font-semibold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-900 tabular-nums">
+              Week of {formatDate(r.weekStart)}
+            </span>
+            <span className="font-bold text-emerald-700 tabular-nums">{formatINR(r.collected)}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+            <span>{r.transactions} txn(s)</span>
+            <span>UPI/Bank: {formatINR(r.upiAndBank)}</span>
+            <span>Cash: {formatINR(r.cash)}</span>
+          </div>
+        </div>
+      ),
     },
     monthly: {
       rowKey: (r) => r.monthKey,
@@ -268,6 +308,30 @@ export function ReportsPage() {
         { key: 'pending', header: 'Pending', render: (r) => <span className="font-semibold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'collectionRate', header: 'Collection %', render: (r) => <span className="font-semibold tabular-nums">{r.collectionRate}%</span> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-slate-900">{r.monthLabel}</span>
+            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-stone-100 text-stone-700 tabular-nums">
+              {r.collectionRate}% collected
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs tabular-nums pt-1 border-t border-slate-100">
+            <div>
+              <p className="text-slate-500">Expected</p>
+              <p className="font-medium text-slate-900">{formatINR(r.expected)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Collected</p>
+              <p className="font-semibold text-emerald-700">{formatINR(r.collected)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Pending</p>
+              <p className="font-semibold text-rose-600">{formatINR(r.pending)}</p>
+            </div>
+          </div>
+        </div>
+      ),
     },
     batch: {
       rowKey: (r) => r.batchId,
@@ -280,6 +344,31 @@ export function ReportsPage() {
         { key: 'pending', header: 'Pending Balance', render: (r) => <span className="font-semibold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'collectionRate', header: 'Rate %', render: (r) => <span className="tabular-nums font-medium">{r.collectionRate}%</span> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-semibold text-slate-900">{r.batchName}</p>
+              <p className="text-xs text-slate-500">{r.batchCode} · {r.studentCount} active student(s)</p>
+            </div>
+            <Badge variant={r.classLevel} />
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs tabular-nums pt-1.5 border-t border-slate-100">
+            <div>
+              <p className="text-slate-500">Collected</p>
+              <p className="font-semibold text-emerald-700">{formatINR(r.collected)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Pending</p>
+              <p className="font-semibold text-rose-600">{formatINR(r.pending)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Rate</p>
+              <p className="font-semibold text-slate-900">{r.collectionRate}%</p>
+            </div>
+          </div>
+        </div>
+      ),
     },
     class: {
       rowKey: (r) => r.classLevel,
@@ -292,6 +381,30 @@ export function ReportsPage() {
         { key: 'pending', header: 'Pending Balance', render: (r) => <span className="font-semibold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'collectionRate', header: 'Rate %', render: (r) => <span className="tabular-nums font-medium">{r.collectionRate}%</span> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant={r.classLevel} />
+            <span className="text-xs text-slate-600 tabular-nums">
+              {r.studentCount} active · {r.collectionRate}% collected
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs tabular-nums pt-1.5 border-t border-slate-100">
+            <div>
+              <p className="text-slate-500">Expected</p>
+              <p className="font-medium text-slate-900">{formatINR(r.expected)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Collected</p>
+              <p className="font-semibold text-emerald-700">{formatINR(r.collected)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Pending</p>
+              <p className="font-semibold text-rose-600">{formatINR(r.pending)}</p>
+            </div>
+          </div>
+        </div>
+      ),
     },
     student: {
       rowKey: (r) => r.id,
@@ -306,6 +419,36 @@ export function ReportsPage() {
         { key: 'pending', header: 'Pending', render: (r) => <span className={`font-semibold tabular-nums ${r.pending > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{formatINR(r.pending)}</span> },
         { key: 'status', header: 'Status', render: (r) => <Badge variant={r.status} /> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-semibold text-slate-900">{r.studentName}</p>
+              <p className="text-xs text-slate-500">{r.rollNo} · {r.batchName}</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Badge variant={r.classLevel} />
+              <Badge variant={r.status} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs tabular-nums pt-1.5 border-t border-slate-100">
+            <div>
+              <p className="text-slate-500">In Range</p>
+              <p className="font-medium text-slate-800">{formatINR(r.paidInRange)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Session Paid</p>
+              <p className="font-semibold text-emerald-700">{formatINR(r.totalPaid)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Pending</p>
+              <p className={`font-semibold ${r.pending > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                {formatINR(r.pending)}
+              </p>
+            </div>
+          </div>
+        </div>
+      ),
     },
     pending: {
       rowKey: (r) => r.id,
@@ -320,6 +463,34 @@ export function ReportsPage() {
         { key: 'pending', header: 'Remaining', render: (r) => <span className="font-bold text-rose-600 tabular-nums">{formatINR(r.pending)}</span> },
         { key: 'status', header: 'Status', render: (r) => <Badge variant={r.status} /> },
       ],
+      mobileCardRender: (r) => (
+        <div className="space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-semibold text-slate-900">{r.studentName}</p>
+              <p className="text-xs text-slate-500">{r.batchName} · {formatMonthKey(r.monthKey)}</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Badge variant={r.classLevel} />
+              <Badge variant={r.status} />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-xs tabular-nums pt-1.5 border-t border-slate-100">
+            <div>
+              <p className="text-slate-500">Total Due</p>
+              <p className="font-medium text-slate-900">{formatINR(r.expected)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Paid</p>
+              <p className="font-semibold text-emerald-700">{formatINR(r.paid)}</p>
+            </div>
+            <div>
+              <p className="text-slate-500">Remaining</p>
+              <p className="font-bold text-rose-600">{formatINR(r.pending)}</p>
+            </div>
+          </div>
+        </div>
+      ),
     },
   };
 
@@ -367,11 +538,7 @@ export function ReportsPage() {
           label="Filter by Class"
           value={classFilter}
           onChange={setClassFilter}
-          options={[
-            { value: 'all', label: 'All Classes (11th & 12th)' },
-            { value: '11th', label: 'Class 11th Only' },
-            { value: '12th', label: 'Class 12th Only' },
-          ]}
+          options={buildClassFilterOptions(students, batches, { allLabel: 'All Classes' })}
         />
 
         <div className="flex flex-wrap gap-1.5 ml-auto">
@@ -424,7 +591,7 @@ export function ReportsPage() {
       {/* Paid, Partially Paid & Unpaid Students Card */}
       <Card>
         <CardHeader
-          title="Paid, Partially Paid &amp; Unpaid Students"
+          title="Paid, Partially Paid & Unpaid Students"
           subtitle="Student fee status counts calculated from settled payment allocations"
           action={
             <SelectFilter
@@ -552,6 +719,7 @@ export function ReportsPage() {
         columns={activeTable.columns}
         data={activeTable.data}
         rowKey={activeTable.rowKey}
+        mobileCardRender={activeTable.mobileCardRender}
         emptyState={
           <EmptyState
             icon={BarChart3}

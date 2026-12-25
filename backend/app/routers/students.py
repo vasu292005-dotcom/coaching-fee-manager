@@ -56,3 +56,15 @@ async def update_student(
         payload=payload,
         access_token=current_teacher.access_token,
     )
+
+
+@router.delete("/{student_id}")
+async def delete_student(
+    student_id: str,
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> dict:
+    return student_service.delete_student(
+        owner_id=current_teacher.id,
+        student_id=student_id,
+        access_token=current_teacher.access_token,
+    )

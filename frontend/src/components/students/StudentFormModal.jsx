@@ -32,6 +32,8 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
           feePattern: initialStudent.feePattern || 'monthly',
           joinedDate: initialStudent.joinedDate,
           status: initialStudent.status || 'active',
+          studentAgeGroup: initialStudent.studentAgeGroup || 'under_18',
+          guardianConsent: Boolean(initialStudent.guardianConsent ?? true),
         }
       : {
           rollNo: studentService.suggestNextStudentId(defaultClass, students),
@@ -45,6 +47,8 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
           feePattern: firstBatch?.feePattern || 'monthly',
           joinedDate: '2026-12-12',
           status: 'active',
+          studentAgeGroup: 'under_18',
+          guardianConsent: false,
         },
   );
   const [errors, setErrors] = useState({});
@@ -54,14 +58,17 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
     setForm((prev) => ({
       ...prev,
       batchId,
-      classLevel: selected?.classLevel || prev.classLevel,
+      classLevel: prev.classLevel.trim() ? prev.classLevel : selected?.classLevel || prev.classLevel,
       monthlyFee: selected?.monthlyFee || prev.monthlyFee,
       feePattern: selected?.feePattern || prev.feePattern,
     }));
   };
 
   const handleClassChange = (classLevel) => {
-    const matchingBatch = batches.find((b) => b.classLevel === classLevel);
+    const normalized = classLevel.trim().toLowerCase();
+    const matchingBatch = batches.find(
+      (b) => String(b.classLevel || '').trim().toLowerCase() === normalized,
+    );
     setForm((prev) => ({
       ...prev,
       classLevel,
@@ -101,6 +108,9 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
     if (!form.name.trim()) {
       nextErrors.name = 'Full name is required.';
     }
+    if (!form.classLevel.trim()) {
+      nextErrors.classLevel = 'Class / course is required.';
+    }
     if (!form.batchId) {
       nextErrors.batchId = 'Please select a batch.';
     }
@@ -119,6 +129,12 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
     if (!form.joinedDate) {
       nextErrors.joinedDate = 'Joining date is required.';
     }
+    if (!form.guardianConsent) {
+      nextErrors.guardianConsent =
+        form.studentAgeGroup === 'under_18'
+          ? 'Verifiable parent/guardian consent is required for minor students.'
+          : 'Please confirm student enrollment consent.';
+    }
 
     setErrors(nextErrors);
     return Object.keys(nextErrors).length === 0;
@@ -129,8 +145,10 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
     if (!validate()) return;
     onSave({
       ...form,
+      classLevel: form.classLevel.trim(),
       rollNo: form.rollNo.trim().toUpperCase(),
       monthlyFee: Number(form.monthlyFee),
+      guardianConsentAt: initialStudent?.guardianConsentAt || new Date().toISOString(),
     });
     onClose();
   };
@@ -142,8 +160,25 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
         : 'border-[#e2e1dc] focus:border-[#111214] focus:ring-[#111214]/8'
     }`;
 
+  const errorList = Object.values(errors).filter(Boolean);
+
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      {errorList.length > 0 && (
+        <div
+          role="alert"
+          className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1"
+        >
+          <p className="font-semibold">
+            Please fix {errorList.length} field{errorList.length === 1 ? '' : 's'} before saving:
+          </p>
+          <ul className="list-disc list-inside space-y-0.5">
+            {errorList.slice(0, 4).map((msg) => (
+              <li key={msg}>{msg}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         <div>
           <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -174,15 +209,21 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 mb-1">Class</label>
-          <select
+          <label htmlFor="student-class-input" className="block text-xs font-medium text-slate-700 mb-1">
+            Class / Course <span className="text-red-500">*</span>
+          </label>
+          <input
+            id="student-class-input"
+            type="text"
+            maxLength={40}
             value={form.classLevel}
             onChange={(e) => handleClassChange(e.target.value)}
+            placeholder="e.g., 8th, 10th, 11th, 12th, JEE"
             className={inputClass('classLevel')}
-          >
-            <option value="11th">Class 11th</option>
-            <option value="12th">Class 12th</option>
-          </select>
+          />
+          {errors.classLevel && (
+            <p className="text-[11px] text-red-600 mt-1">{errors.classLevel}</p>
+          )}
         </div>
 
         <div>
@@ -330,7 +371,7 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
         </div>
 
         <div className="sm:col-span-2">
-          <label className="block text-xs font-medium text-slate-700 mb-1">Status</label>
+          <label className="block text-xs font-medium text-stone-700 mb-1">Status</label>
           <div className="grid grid-cols-2 gap-2.5">
             {[
               { value: 'active', label: 'Active' },
@@ -343,15 +384,56 @@ function StudentFormContent({ batches, students, initialStudent, onClose, onSave
                 className={`h-9 rounded-lg border text-sm font-medium cursor-pointer transition-colors ${
                   form.status === opt.value
                     ? opt.value === 'active'
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                      : 'bg-slate-200 border-slate-400 text-slate-900'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'bg-emerald-50 border-emerald-600 text-emerald-900'
+                      : 'bg-stone-200 border-stone-500 text-[#111214]'
+                    : 'bg-white border-[#e2e1dc] text-stone-700 hover:bg-[#fafaf8]'
                 }`}
               >
                 {opt.label}
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Data Minimization & Minor Age / Guardian Consent */}
+        <div className="sm:col-span-2 p-3.5 rounded-xl bg-[#fafaf8] border border-[#e6e5e0] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-[#111214]">
+                Student Age &amp; Minor Consent Check
+              </p>
+              <p className="text-[11px] text-stone-600">
+                Data minimization active: student personal phones, addresses &amp; IDs are not collected.
+              </p>
+            </div>
+            <select
+              aria-label="Student age bracket"
+              value={form.studentAgeGroup}
+              onChange={(e) => setForm({ ...form, studentAgeGroup: e.target.value })}
+              className="h-8 px-2.5 text-xs rounded-lg border border-[#e2e1dc] bg-white text-[#111214] focus:outline-none focus:ring-2 focus:ring-[#111214]/15"
+            >
+              <option value="under_18">Under 18 (Minor)</option>
+              <option value="18_plus">18 or older</option>
+            </select>
+          </div>
+
+          <label className="flex items-start gap-2.5 text-xs text-stone-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={Boolean(form.guardianConsent)}
+              onChange={(e) => setForm({ ...form, guardianConsent: e.target.checked })}
+              className="mt-0.5 h-4 w-4 rounded border-stone-400 text-[#111214] focus:ring-2 focus:ring-[#111214] shrink-0"
+            />
+            <span className="leading-relaxed">
+              {form.studentAgeGroup === 'under_18'
+                ? 'I confirm verifiable parent / legal guardian consent has been obtained from the guardian named above for storing this minor student’s fee & batch records.'
+                : 'I confirm consent has been obtained to store this student’s coaching enrollment and fee records.'}{' '}
+              <span className="text-rose-700 font-semibold">*</span>
+            </span>
+          </label>
+          {errors.guardianConsent && (
+            <p className="text-[11px] text-rose-700 font-medium">{errors.guardianConsent}</p>
+          )}
         </div>
       </div>
 
@@ -378,7 +460,7 @@ export function StudentFormModal({
       isOpen={isOpen}
       onClose={onClose}
       title={initialStudent ? 'Edit Student' : 'Add New Student'}
-      subtitle="Enter Class 11th or 12th student details, parent contact, and fee plan"
+      subtitle="Enter student class or course, parent contact details, and fee plan"
     >
       {isOpen && (
         <StudentFormContent

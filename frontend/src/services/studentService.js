@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient';
+import { deriveClassCodeToken } from '../utils/classLevels';
 import {
   mapApiStudentToFrontend,
   mapFrontendStudentToCreateRequest,
@@ -37,6 +38,10 @@ export const studentService = {
     );
     return mapApiStudentToFrontend(updated);
   },
+
+  async deleteStudentApi(studentId) {
+    return apiClient.delete(`/api/students/${encodeURIComponent(studentId)}`);
+  },
   isDuplicateStudentId(studentId, existingStudents, ignoreId = null) {
     const normalized = String(studentId || '').trim().toUpperCase();
     if (!normalized) return false;
@@ -46,7 +51,8 @@ export const studentService = {
   },
 
   suggestNextStudentId(classLevel, existingStudents) {
-    const prefix = classLevel === '12th' ? 'ASA-12' : 'ASA-11';
+    const token = deriveClassCodeToken(classLevel, '11');
+    const prefix = `ASA-${token}`;
     const matching = existingStudents.filter((s) =>
       String(s.rollNo || '').toUpperCase().startsWith(prefix),
     );
@@ -69,15 +75,16 @@ export const studentService = {
       classLevel: formValues.classLevel,
       batchId: formValues.batchId,
       classDays: formValues.classDays?.trim() || 'Mon, Wed, Fri',
-      phone: formValues.phone?.trim() || '',
       guardianName: formValues.guardianName.trim(),
       guardianPhone: formValues.guardianPhone.trim(),
-      schoolName: formValues.schoolName?.trim() || 'Not Specified',
       monthlyFee: Number(formValues.monthlyFee) || 4500,
       feePattern: formValues.feePattern || 'monthly',
       discount: Number(formValues.discount) || 0,
       joinedDate: formValues.joinedDate || '2026-12-12',
       status: formValues.status || 'active',
+      studentAgeGroup: formValues.studentAgeGroup || 'under_18',
+      guardianConsent: Boolean(formValues.guardianConsent),
+      guardianConsentAt: formValues.guardianConsentAt || null,
     };
   },
 };

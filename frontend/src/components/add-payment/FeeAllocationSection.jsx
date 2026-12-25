@@ -47,7 +47,7 @@ export function FeeAllocationSection({
   return (
     <Card>
       <CardHeader
-        title="4. Fee Allocation (Partial &amp; Multi-Month)"
+        title="4. Fee Allocation (Partial & Multi-Month)"
         subtitle={`Allocate ${formatINR(numericPayment)} across ${student.name}'s outstanding months`}
         action={
           outstandingMonths.length > 0 && (

@@ -115,7 +115,7 @@ export function PaymentDetailDrawer({
             <div className="flex items-center gap-3 min-w-0">
               <img
                 src={payment.screenshotUrl}
-                alt="Attached payment screenshot"
+                alt={`Payment screenshot thumbnail for ${student?.name || 'student'} (${payment.paymentId || payment.receiptNo})`}
                 className="w-12 h-14 object-cover rounded-lg border border-slate-200 shrink-0"
               />
               <div className="min-w-0">

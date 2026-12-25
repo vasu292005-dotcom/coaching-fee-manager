@@ -9,10 +9,13 @@ import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { BatchDistributionChart } from '../components/charts/BatchDistributionChart';
 import { MonthlyCollectionChart } from '../components/charts/MonthlyCollectionChart';
 import { MonthlyComparisonChart } from '../components/charts/MonthlyComparisonChart';
+import { AvatarFanout } from '../components/common/AvatarFanout';
 import { Badge } from '../components/common/Badge';
 import { Card, CardHeader } from '../components/common/Card';
 import { DataTable } from '../components/common/DataTable';
 import { EmptyState } from '../components/common/EmptyState';
+import { NumberOdometer } from '../components/common/NumberOdometer';
+import { TextDecode } from '../components/common/TextDecode';
 import { RecentActivityWidget } from '../components/dashboard/RecentActivityWidget';
 import { PageHeader } from '../components/layout/PageHeader';
 import { useCoachingData } from '../hooks/useCoachingData';
@@ -210,7 +213,15 @@ export function DashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Overview"
-        description={`${settings.centreName} · Session ${settings.academicSession} live fee ledger & batch summary.`}
+        description={
+          <span>
+            {settings.centreName} ·{' '}
+            <TextDecode
+              text={`Session ${settings.academicSession} live fee ledger & batch summary.`}
+              durationMs={400}
+            />
+          </span>
+        }
         actions={
           <div className="flex items-center gap-2">
             <Link
@@ -240,12 +251,12 @@ export function DashboardPage() {
                   Total Fees Collected
                 </span>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/20 tabular-nums">
-                  {collectedShare}% collected
+                  <NumberOdometer value={`${collectedShare}%`} /> collected
                 </span>
               </div>
 
               <p className="mt-2.5 text-3xl sm:text-[34px] font-bold font-display text-[#111214] tracking-[-0.035em] tabular-nums">
-                {formatINR(kpis.totalFeesCollected)}
+                <NumberOdometer value={formatINR(kpis.totalFeesCollected)} />
               </p>
               <p className="text-xs text-stone-500 mt-1">
                 Apr–Dec 2026 settled receipts · {kpis.pendingDuesCount} open dues remaining
@@ -339,7 +350,7 @@ export function DashboardPage() {
                 <p
                   className={`text-2xl font-bold font-display tracking-[-0.03em] tabular-nums ${cell.valueClass}`}
                 >
-                  {cell.value}
+                  <NumberOdometer value={cell.value} />
                 </p>
                 <p className="text-xs text-stone-500 mt-1">{cell.subtext}</p>
               </div>
@@ -369,6 +380,13 @@ export function DashboardPage() {
           <CardHeader
             title="Batch Distribution"
             subtitle={`${kpis.activeStudents} active students across ${batches.length} batches`}
+            action={
+              <AvatarFanout
+                people={students.filter((s) => s.status === 'active')}
+                maxVisible={4}
+                onClick={() => navigate('/students')}
+              />
+            }
           />
           <BatchDistributionChart data={batchDistribution} />
         </Card>
