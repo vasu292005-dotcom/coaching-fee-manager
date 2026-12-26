@@ -14,16 +14,16 @@
 
   <p>
     <a href="https://github.com/vasu292005-dotcom/coaching-fee-manager/actions/workflows/staging.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/vasu292005-dotcom/coaching-fee-manager/staging.yml?branch=staging&style=flat-square&label=Staging%20CI" alt="Staging CI Status" />
+      <img src="https://img.shields.io/github/actions/workflow/status/vasu292005-dotcom/coaching-fee-manager/staging.yml?branch=staging&style=flat-square&label=Staging%20CI&cacheSeconds=300" alt="Staging CI Status" />
     </a>
     <a href="https://github.com/vasu292005-dotcom/coaching-fee-manager/stargazers">
-      <img src="https://img.shields.io/github/stars/vasu292005-dotcom/coaching-fee-manager?style=flat-square&color=2563EB" alt="GitHub Stars" />
+      <img src="https://img.shields.io/github/stars/vasu292005-dotcom/coaching-fee-manager?style=flat-square&color=2563EB&cacheSeconds=300" alt="GitHub Stars" />
     </a>
     <a href="https://github.com/vasu292005-dotcom/coaching-fee-manager/forks">
-      <img src="https://img.shields.io/github/forks/vasu292005-dotcom/coaching-fee-manager?style=flat-square&color=4F46E5" alt="GitHub Forks" />
+      <img src="https://img.shields.io/github/forks/vasu292005-dotcom/coaching-fee-manager?style=flat-square&color=4F46E5&cacheSeconds=300" alt="GitHub Forks" />
     </a>
     <a href="https://github.com/vasu292005-dotcom/coaching-fee-manager/commits/main">
-      <img src="https://img.shields.io/github/last-commit/vasu292005-dotcom/coaching-fee-manager?style=flat-square&color=059669" alt="Last Commit" />
+      <img src="https://img.shields.io/github/last-commit/vasu292005-dotcom/coaching-fee-manager?style=flat-square&color=059669&cacheSeconds=300" alt="Last Commit" />
     </a>
   </p>
 
