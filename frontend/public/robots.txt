@@ -1,3 +1,4 @@
+
 User-agent: Googlebot
 Allow: /
 Allow: /privacy-policy
@@ -36,6 +37,12 @@ Disallow: /settings
 
 User-agent: *
 Allow: /
+Allow: /privacy-policy
+Allow: /terms-of-service
+Allow: /cookie-policy
+Allow: /data-deletion
+Allow: /sitemap.xml
+Allow: /llms.txt
 Disallow: /api/
 Disallow: /dashboard
 Disallow: /students
