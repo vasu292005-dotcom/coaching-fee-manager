@@ -42,8 +42,7 @@ class GeminiExtractedPayment(BaseModel):
 
     amount: Optional[float] = Field(
         default=None,
-        gt=0,
-        description="Exact numeric payment amount shown on the receipt, or null if unreadable.",
+        description="Exact numeric payment amount shown on the receipt (positive number), or null if unreadable.",
     )
     transaction_id: Optional[str] = Field(
         default=None,
@@ -65,6 +64,22 @@ class GeminiExtractedPayment(BaseModel):
         default=None,
         description="Payment method ('UPI', 'Bank Transfer', 'Cash') if identifiable, else null.",
     )
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def clean_optional_amount(cls, value: Optional[float | int | str]) -> Optional[float]:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            text = value.strip().replace(",", "").replace("₹", "").replace("Rs.", "").replace("Rs", "").strip()
+            if not text or text.lower() in {"null", "none", "n/a", "unknown", "not visible"}:
+                return None
+            num = float(text)
+        else:
+            num = float(value)
+        if num <= 0:
+            raise ValueError("Payment amount must be greater than zero.")
+        return num
 
     @field_validator("transaction_id", "payment_status_as_shown", "sender_name", mode="before")
     @classmethod

@@ -104,9 +104,12 @@ def extract_payment_from_screenshot(
             ),
         )
     except Exception as exc:
-        logger.warning("Gemini API call failed: %s", type(exc).__name__)
+        err_type = type(exc).__name__
+        err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        logger.warning("Gemini API call failed: %s (status=%s)", err_type, err_status or "-")
+        detail_hint = f" ({err_type}" + (f", status {err_status})" if err_status else ")")
         raise ExternalServiceError(
-            "Failed to analyze payment screenshot with Gemini AI.",
+            f"Failed to analyze payment screenshot with Gemini AI{detail_hint}. Verify GEMINI_API_KEY and GEMINI_MODEL on Vercel.",
             status_code=502,
         ) from exc
 
