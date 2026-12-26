@@ -184,7 +184,7 @@ def get_pending_report(
     if client is not None and not settings.use_mock_data:
         stu_q = (
             client.table("students")
-            .select("id, student_code, student_name, class, batch_id, batches(batch_name)")
+            .select("id, student_code, student_name, class, batch_id")
             .eq("owner_id", owner_id)
             .eq("is_active", True)
         )
@@ -193,6 +193,20 @@ def get_pending_report(
         if batch_id:
             stu_q = stu_q.eq("batch_id", batch_id)
         stu_rows = getattr(stu_q.execute(), "data", None) or []
+        batch_rows = (
+            getattr(
+                client.table("batches")
+                .select("id, batch_name")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        batches_by_id = {str(b["id"]): b for b in batch_rows}
+        for s in stu_rows:
+            s["batches"] = batches_by_id.get(str(s.get("batch_id") or "")) or {}
         stu_map = {str(s["id"]): s for s in stu_rows}
 
         dues_q = client.table("fee_dues_summary").select("*").eq("owner_id", owner_id)

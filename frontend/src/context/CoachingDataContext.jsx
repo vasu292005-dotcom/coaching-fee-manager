@@ -108,6 +108,25 @@ export function CoachingDataProvider({ children }) {
             reportService.fetchPendingReport(),
           ]);
 
+        setState((prev) => ({
+          ...prev,
+          batches: batchesRes.status === 'fulfilled' && batchesRes.value ? batchesRes.value : prev.batches,
+          students:
+            studentsRes.status === 'fulfilled' && studentsRes.value ? studentsRes.value : prev.students,
+          payments:
+            paymentsRes.status === 'fulfilled' && paymentsRes.value ? paymentsRes.value : prev.payments,
+        }));
+
+        if (
+          (monthlyRes.status === 'fulfilled' && monthlyRes.value) ||
+          (pendingRes.status === 'fulfilled' && pendingRes.value)
+        ) {
+          setBackendReports((prev) => ({
+            monthly: monthlyRes.status === 'fulfilled' && monthlyRes.value ? monthlyRes.value : prev.monthly,
+            pending: pendingRes.status === 'fulfilled' && pendingRes.value ? pendingRes.value : prev.pending,
+          }));
+        }
+
         const firstRejection = [batchesRes, studentsRes, paymentsRes, monthlyRes, pendingRes].find(
           (r) => r.status === 'rejected',
         );
@@ -130,19 +149,6 @@ export function CoachingDataProvider({ children }) {
           return;
         }
 
-        setState((prev) => ({
-          ...prev,
-          batches: batchesRes.value || prev.batches,
-          students: studentsRes.value || prev.students,
-          payments: paymentsRes.value || prev.payments,
-        }));
-
-        if (monthlyRes.value || pendingRes.value) {
-          setBackendReports({
-            monthly: monthlyRes.value || null,
-            pending: pendingRes.value || null,
-          });
-        }
         setApiConnected(true);
       } finally {
         setIsLoading(false);

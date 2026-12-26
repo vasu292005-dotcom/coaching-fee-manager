@@ -7,6 +7,7 @@ from app.config import Settings, get_settings
 from app.database import get_supabase_auth_client, get_supabase_client
 from app.exceptions import AuthenticationError, ForbiddenError
 from app.services import mock_store
+from app.services.error_tracking import capture_exception
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -76,8 +77,8 @@ def _resolve_teacher_profile(
                 is_active=True,
                 access_token=access_token,
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            capture_exception(exc, path="/auth/profile-sync", method="INTERNAL")
 
     if settings.use_mock_data:
         mock_profile = mock_store.TEACHER_PROFILES.get(user_id)

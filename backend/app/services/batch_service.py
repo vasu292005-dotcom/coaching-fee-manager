@@ -128,7 +128,10 @@ def create_batch(
             )
             or []
         )
-        prefix = "BATCH-12" if payload.class_level == "12th" else "BATCH-11"
+        cleaned = "".join(ch for ch in (payload.class_level or "") if ch.isalnum()).upper()
+        digits = "".join(ch for ch in cleaned if ch.isdigit())
+        token = digits[:4] if digits else (cleaned[:4] or "GEN")
+        prefix = f"BATCH-{token}"
         used_codes = {str(r.get("batch_code") or "").upper() for r in existing_rows}
         code = payload.code.strip().upper() if payload.code else next(
             (f"{prefix}{c}" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if f"{prefix}{c}" not in used_codes),

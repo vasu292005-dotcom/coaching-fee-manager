@@ -29,14 +29,14 @@ def _get_pooled_http_client() -> httpx.Client:
         return _SHARED_HTTP_POOL
 
 
-def _build_client_options() -> SyncClientOptions:
+def _build_client_options(*, use_shared_pool: bool = True) -> SyncClientOptions:
     settings = get_settings()
     return SyncClientOptions(
         auto_refresh_token=False,
         persist_session=False,
         postgrest_client_timeout=settings.db_pool_timeout_seconds,
         storage_client_timeout=20,
-        httpx_client=_get_pooled_http_client(),
+        httpx_client=_get_pooled_http_client() if use_shared_pool else None,
     )
 
 
@@ -96,7 +96,11 @@ def get_supabase_user_client(access_token: Optional[str]) -> Optional[Client]:
     api_key = settings.supabase_anon_key or settings.supabase_service_role_key
     if not settings.supabase_url or not api_key:
         return None
-    client = create_client(settings.supabase_url, api_key, options=_build_client_options())
+    client = create_client(
+        settings.supabase_url,
+        api_key,
+        options=_build_client_options(use_shared_pool=False),
+    )
     try:
         client.postgrest.auth(access_token)
     except Exception:

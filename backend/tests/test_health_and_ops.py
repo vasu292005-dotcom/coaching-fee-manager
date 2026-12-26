@@ -62,6 +62,31 @@ class HealthPoolAndOpsTests(unittest.TestCase):
         summary = get_error_summary()
         self.assertGreaterEqual(summary["captured_count"], 1)
 
+    def test_postgrest_error_mapping_returns_actionable_code(self) -> None:
+        from postgrest.exceptions import APIError as PostgrestAPIError
+        from app.exceptions import _map_postgrest_error
+
+        http_status, code, message = _map_postgrest_error(
+            PostgrestAPIError(
+                {"code": "PGRST204", "message": "Could not find the 'fee_pattern' column of 'batches'"}
+            )
+        )
+        self.assertEqual(http_status, 500)
+        self.assertEqual(code, "DATABASE_SCHEMA_OUTDATED")
+        self.assertIn("fee_pattern", message)
+
+        dup_status, dup_code, _ = _map_postgrest_error(
+            PostgrestAPIError({"code": "23505", "message": "duplicate key value"})
+        )
+        self.assertEqual(dup_status, 409)
+        self.assertEqual(dup_code, "CONFLICT")
+
+        rls_status, rls_code, _ = _map_postgrest_error(
+            PostgrestAPIError({"code": "42501", "message": "permission denied"})
+        )
+        self.assertEqual(rls_status, 403)
+        self.assertEqual(rls_code, "FORBIDDEN")
+
 
 if __name__ == "__main__":
     unittest.main()

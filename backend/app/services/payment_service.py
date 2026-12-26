@@ -36,10 +36,7 @@ def list_payments(
     if client is not None and not settings.use_mock_data:
         query = (
             client.table("payments")
-            .select(
-                "*, students(student_name, class, batch_id, batches(batch_name)), "
-                "payment_allocations(id, fee_due_id, allocated_amount, fee_dues(fee_month))"
-            )
+            .select("*")
             .eq("owner_id", owner_id)
             .order("payment_date", desc=True)
         )
@@ -48,6 +45,63 @@ def list_payments(
         if status:
             query = query.eq("reconciliation_status", status)
         rows = getattr(query.execute(), "data", None) or []
+
+        stu_rows = (
+            getattr(
+                client.table("students")
+                .select("id, student_name, class, batch_id")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        batch_rows = (
+            getattr(
+                client.table("batches")
+                .select("id, batch_name")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        alloc_all = (
+            getattr(
+                client.table("payment_allocations")
+                .select("id, payment_id, fee_due_id, allocated_amount")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        due_rows = (
+            getattr(
+                client.table("fee_dues")
+                .select("id, fee_month")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        batches_by_id = {str(b["id"]): b for b in batch_rows}
+        students_by_id = {str(s["id"]): s for s in stu_rows}
+        dues_by_id = {str(d["id"]): d for d in due_rows}
+        allocs_by_pay: dict[str, list[dict]] = {}
+        for a in alloc_all:
+            a["fee_dues"] = dues_by_id.get(str(a.get("fee_due_id") or "")) or {}
+            allocs_by_pay.setdefault(str(a.get("payment_id") or ""), []).append(a)
+        for r in rows:
+            stu_obj = dict(students_by_id.get(str(r.get("student_id") or "")) or {})
+            stu_obj["batches"] = batches_by_id.get(str(stu_obj.get("batch_id") or "")) or {}
+            r["students"] = stu_obj
+            r["payment_allocations"] = allocs_by_pay.get(str(r.get("id") or ""), [])
 
         txn_q = (transaction_id or "").strip().lower()
         items: list[PaymentResponse] = []

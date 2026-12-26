@@ -42,10 +42,11 @@ def capture_exception(
 
     if settings.feature_error_telemetry:
         logger.error(
-            "Captured backend exception request_id=%s path=%s type=%s",
+            "Captured backend exception request_id=%s path=%s type=%s message=%s",
             request_id or "-",
             path or "-",
             type(exc).__name__,
+            str(exc)[:240],
             exc_info=traceback.format_exc() if settings.app_env != "production" else False,
         )
 

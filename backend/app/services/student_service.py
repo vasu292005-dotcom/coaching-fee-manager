@@ -96,7 +96,7 @@ def list_students(
     if client is not None and not settings.use_mock_data:
         query = (
             client.table("students")
-            .select("*, batches(id, batch_name, days)")
+            .select("*")
             .eq("owner_id", owner_id)
         )
         if class_level:
@@ -107,6 +107,20 @@ def list_students(
             query = query.eq("is_active", status == "active")
 
         rows = getattr(query.execute(), "data", None) or []
+        batch_rows = (
+            getattr(
+                client.table("batches")
+                .select("id, batch_name, days")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        batches_by_id = {str(b["id"]): b for b in batch_rows}
+        for r in rows:
+            r["batches"] = batches_by_id.get(str(r.get("batch_id") or "")) or {}
         pay_rows = (
             getattr(
                 client.table("payments")
@@ -271,7 +285,7 @@ def update_student(
     if client is not None and not settings.use_mock_data:
         existing = getattr(
             client.table("students")
-            .select("*, batches(id, batch_name, days)")
+            .select("*")
             .eq("id", student_id)
             .eq("owner_id", owner_id)
             .maybe_single()
@@ -281,6 +295,21 @@ def update_student(
         )
         if not existing:
             raise ForbiddenError("Student not found or belongs to another teacher.")
+        existing_batch_id = str(existing.get("batch_id") or "")
+        existing["batches"] = (
+            getattr(
+                client.table("batches")
+                .select("id, batch_name, days")
+                .eq("id", existing_batch_id)
+                .eq("owner_id", owner_id)
+                .maybe_single()
+                .execute(),
+                "data",
+                None,
+            )
+            if existing_batch_id
+            else {}
+        ) or {}
 
         patch: dict = {}
         if payload.student_id is not None:
