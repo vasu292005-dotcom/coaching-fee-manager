@@ -1,0 +1,52 @@
+# Coaching Fee Manager
+
+> Web workspace for coaching institutes and independent educators to manage Class 11th and 12th (plus custom class-level) batches, student enrollments, flexible fee schedules, monthly ledgers, pending dues, financial reports, and AI-assisted WhatsApp UPI payment receipt verification.
+
+Coaching Fee Manager replaces error-prone spreadsheets and scattered chat receipts with a structured, responsive fee ledger built for independent teachers. Each verified teacher operates in an isolated workspace where student enrollments, batch timings, fee obligations, and payment records stay strictly separated from other accounts.
+
+AI-assisted screenshot extraction helps educators read WhatsApp payment receipts faster, while requiring explicit human review and confirmation before any payment is recorded. Screenshot text alone is never treated as proof of bank settlement.
+
+## Core Features
+
+- **Teacher Access**: Passwordless email verification sign-in giving each verified educator a private, isolated workspace.
+- **Student & Batch Management**: Organize Class 11th, Class 12th, and custom class-level cohorts with weekly class schedules, batch capacities, and guardian contact records.
+- **Flexible Fee Patterns & Ledgers**: Support monthly, quarterly, half-yearly, and annual billing cycles with full, partial, and multi-month fee allocations.
+- **Pending Dues Tracking**: View unpaid, partially paid, and overdue fee balances calculated from recorded allocations rather than raw transaction counts.
+- **WhatsApp Receipt Verification**: Upload payment screenshots for server-side AI extraction of student and UPI receipt details, duplicate transaction and screenshot detection, candidate student matching, and manual confirmation.
+- **Financial Reports & Exports**: Review daily, weekly, monthly, batch-wise, class-wise, student-wise, and pending fee analytics with CSV export support.
+- **Responsive Design & Accessibility**: Works across desktop and mobile viewports with keyboard navigation, dark mode, and privacy-first consent controls.
+
+## Technology Stack
+
+- **Frontend**: React 19, Vite 8, Tailwind CSS v4, React Router 7, Recharts 3, Lucide React
+- **Backend**: Python, FastAPI, Pydantic v2
+- **Database & Storage**: Supabase (managed PostgreSQL with row-level data isolation and private file storage)
+- **AI Receipt Extraction**: Google Gemini API (`google-genai` server-side SDK)
+- **Hosting**: Vercel (multi-service deployment)
+
+## Security and Privacy
+
+- **Per-Teacher Data Isolation**: Each educator can access only their own batches, students, fee records, and uploaded receipts.
+- **Data Minimization & Minor Safeguards**: Collects only essential academic and guardian contact details needed for fee tracking, omits student personal phone numbers, home addresses, and government IDs, and requires guardian consent confirmation for students under 18.
+- **Private Receipt Handling**: Uploaded payment screenshots remain private, are never exposed via public URLs, and are sent for AI extraction only upon explicit user action.
+- **No Ad Tracking**: Zero advertising trackers, analytics pixels, or session-replay SDKs.
+- **Secrets Protection**: API keys and database credentials remain strictly server-side and are never exposed to client browsers.
+- **Data Export & Deletion**: Educators can export workspace data and permanently delete individual records or their entire workspace.
+
+## Public Pages
+
+- [Homepage](https://coaching-fee-manager.vercel.app/): Coaching Fee Manager live web application entry point.
+- [Login](https://coaching-fee-manager.vercel.app/login): Public sign-in and registration page for educators.
+- [Sitemap](https://coaching-fee-manager.vercel.app/sitemap.xml): XML sitemap listing all public indexable URLs.
+
+## Policies and Compliance
+
+- [Privacy Policy](https://coaching-fee-manager.vercel.app/privacy-policy): Data minimization practices, minor-student guardian consent, and audited third-party SDKs/subprocessors.
+- [Terms of Service](https://coaching-fee-manager.vercel.app/terms-of-service): Workspace responsibilities, payment reconciliation notice, and acceptable use rules.
+- [Cookie Policy](https://coaching-fee-manager.vercel.app/cookie-policy): Summary of strictly necessary browser storage and zero-tracking guarantee.
+- [Data Deletion](https://coaching-fee-manager.vercel.app/data-deletion): Instructions to export records, delete individual students, or permanently erase a teacher workspace.
+
+## Optional
+
+- [GitHub Repository](https://github.com/vasu292005-dotcom/coaching-fee-manager): Source code, architecture overview, setup guide, and issue tracker.
+- [Contributing Guidelines](https://github.com/vasu292005-dotcom/coaching-fee-manager/blob/main/.github/CONTRIBUTING.md): Instructions for reporting issues and submitting pull requests.
