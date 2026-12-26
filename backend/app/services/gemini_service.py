@@ -61,7 +61,7 @@ def _append_missing_field_warnings(payload: GeminiExtractionPayload) -> GeminiEx
 def _create_genai_client(api_key: str, api_version: str = "v1beta") -> genai.Client:
     return genai.Client(
         api_key=api_key,
-        http_options=types.HttpOptions(api_version=api_version),
+        http_options=types.HttpOptions(api_version=api_version, timeout=10000),
     )
 
 
@@ -120,7 +120,7 @@ def extract_payment_from_screenshot(
     )
 
     candidate_models: list[str] = []
-    for m in (cfg.gemini_model, "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+    for m in (cfg.gemini_model, "gemini-3.5-flash-lite", "gemini-flash-latest", "gemini-3.8-flash", "gemini-2.5-flash"):
         clean = (m or "").strip().removeprefix("models/")
         if clean and clean not in candidate_models:
             candidate_models.append(clean)
@@ -136,6 +136,8 @@ def extract_payment_from_screenshot(
         "Extract the WhatsApp student details and UPI receipt payment details into the structured JSON schema.",
     ]
 
+    MAX_GENERATION_ATTEMPTS = 3
+    attempts = 0
     response = None
     last_exc: Optional[Exception] = None
     for api_ver, active_client in clients_to_try:
@@ -143,14 +145,17 @@ def extract_payment_from_screenshot(
         queue = list(candidate_models)
         discovered_added = False
 
-        while queue:
+        while queue and attempts < MAX_GENERATION_ATTEMPTS:
             model_name = queue.pop(0)
             if model_name in tried_for_ver:
                 continue
             tried_for_ver.add(model_name)
+            attempts += 1
 
             logger.info(
-                "Dispatching screenshot extraction request (api=%s, model=%s, mime_type=%s, bytes=%d)",
+                "Dispatching screenshot extraction request (attempt=%d/%d, api=%s, model=%s, mime_type=%s, bytes=%d)",
+                attempts,
+                MAX_GENERATION_ATTEMPTS,
                 api_ver,
                 model_name,
                 mime_type,
@@ -167,12 +172,11 @@ def extract_payment_from_screenshot(
             except Exception as exc:
                 last_exc = exc
                 err_status = str(getattr(exc, "code", None) or getattr(exc, "status_code", None) or "")
-                if err_status in {"404", "429", "500", "503", "504"}:
+                if err_status == "404":
                     logger.warning(
-                        "Gemini model '%s' on %s returned %s; trying fallback.",
+                        "Gemini model '%s' on %s returned 404; trying fallback.",
                         model_name,
                         api_ver,
-                        err_status,
                     )
                     if not queue and not discovered_added and client is None:
                         discovered_added = True
@@ -180,9 +184,18 @@ def extract_payment_from_screenshot(
                             m for m in _discover_flash_models(active_client) if m not in tried_for_ver
                         )
                     continue
+                if err_status in {"429", "500", "503", "504"}:
+                    logger.warning(
+                        "Gemini model '%s' on %s returned %s; trying fast backup model.",
+                        model_name,
+                        api_ver,
+                        err_status,
+                    )
+                    # Do not run models.list() discovery during overload spikes
+                    continue
                 break
 
-        if response is not None:
+        if response is not None or attempts >= MAX_GENERATION_ATTEMPTS:
             break
         err_status = str(getattr(last_exc, "code", None) or getattr(last_exc, "status_code", None) or "")
         if err_status != "404":
