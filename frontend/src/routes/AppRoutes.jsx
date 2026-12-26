@@ -1,10 +1,13 @@
 import { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { LoadingState } from '../components/common/LoadingState';
 import { AppLayout } from '../components/layout/AppLayout';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
 import { ProtectedRoute } from './ProtectedRoute';
 
+const LandingPage = lazy(() =>
+  import('../pages/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
 const LoginPage = lazy(() =>
   import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
@@ -54,6 +57,7 @@ export function AppRoutes() {
   return (
     <Suspense fallback={<RouteSuspenseFallback />}>
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/privacy-policy" element={<LegalDocumentPage docType="privacy" />} />
         <Route path="/terms-of-service" element={<LegalDocumentPage docType="terms" />} />
@@ -61,14 +65,12 @@ export function AppRoutes() {
         <Route path="/data-deletion" element={<LegalDocumentPage docType="deletion" />} />
 
         <Route
-          path="/"
           element={
             <ProtectedRoute>
               <AppLayout />
             </ProtectedRoute>
           }
         >
-          <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="students" element={<StudentsPage />} />
           <Route path="batches" element={<BatchesPage />} />
