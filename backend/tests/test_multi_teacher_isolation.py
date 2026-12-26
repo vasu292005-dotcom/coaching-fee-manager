@@ -308,6 +308,62 @@ class MultiTeacherIsolationTests(unittest.TestCase):
         pending_b = self.client.get("/api/reports/pending", headers=self.teacher_b_headers).json()
         self.assertEqual(pending_b["total_pending_amount"], 3500)
 
+    def test_es256_jwt_falls_back_to_supabase_auth_api(self) -> None:
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+
+        fake_es256_header_token = "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ0ZXN0In0.sig"
+        fake_client = MagicMock()
+        fake_client.auth.get_user.return_value = SimpleNamespace(
+            user=SimpleNamespace(id=TEACHER_A_ID, email="meera.iyer@apexscholars.in")
+        )
+
+        with patch("app.auth.get_supabase_auth_client", return_value=fake_client):
+            res = self.client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {fake_es256_header_token}"},
+            )
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["id"], TEACHER_A_ID)
+        fake_client.auth.get_user.assert_called_once_with(fake_es256_header_token)
+
+    def test_forged_jwt_rejected_even_when_supabase_auth_fallback_available(self) -> None:
+        from unittest.mock import MagicMock, patch
+
+        bad_token = jwt.encode(
+            {"sub": TEACHER_A_ID, "email": "meera.iyer@apexscholars.in"},
+            "wrong-secret-key-not-matching-supabase",
+            algorithm="HS256",
+        )
+        fake_client = MagicMock()
+        fake_client.auth.get_user.side_effect = RuntimeError("invalid JWT")
+
+        with patch("app.auth.get_supabase_auth_client", return_value=fake_client):
+            res = self.client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {bad_token}"},
+            )
+        self.assertEqual(res.status_code, 401)
+        fake_client.auth.get_user.assert_called_once_with(bad_token)
+
+    def test_expired_hs256_jwt_rejected_without_fallback(self) -> None:
+        from unittest.mock import MagicMock, patch
+
+        expired_token = jwt.encode(
+            {"sub": TEACHER_A_ID, "email": "meera.iyer@apexscholars.in", "exp": 1},
+            os.environ["SUPABASE_JWT_SECRET"],
+            algorithm="HS256",
+        )
+        fake_client = MagicMock()
+
+        with patch("app.auth.get_supabase_auth_client", return_value=fake_client):
+            res = self.client.get(
+                "/api/auth/me",
+                headers={"Authorization": f"Bearer {expired_token}"},
+            )
+        self.assertEqual(res.status_code, 401)
+        fake_client.auth.get_user.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -126,6 +126,15 @@ def _resolve_teacher_profile(
     )
 
 
+def _get_jwt_algorithm(token: str) -> str:
+    """Inspect the JWT header algorithm without trusting any claims."""
+    try:
+        header = jwt.get_unverified_header(token)
+        return str(header.get("alg") or "").upper()
+    except jwt.InvalidTokenError:
+        return ""
+
+
 def _verify_with_jwt_secret(token: str, settings: Settings) -> AuthenticatedTeacher:
     try:
         payload = jwt.decode(
@@ -176,17 +185,34 @@ async def get_current_user(
 ) -> AuthenticatedTeacher:
     """
     FastAPI dependency that verifies a Supabase Bearer JWT and returns the authenticated teacher.
+    Supports both legacy HS256 JWT secrets and modern Supabase ES256/asymmetric signing keys
+    by verifying authoritatively through Supabase Auth when needed.
     All queries downstream MUST enforce ownership via `owner_id == current_user.id`.
     """
     if not credentials or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise AuthenticationError("Missing or malformed Bearer authorization header.")
 
     token = credentials.credentials.strip()
-    teacher = (
-        _verify_with_jwt_secret(token, settings)
-        if settings.supabase_jwt_secret
-        else _verify_with_supabase_api(token, settings)
-    )
+    alg = _get_jwt_algorithm(token)
+
+    if settings.supabase_jwt_secret and (not alg or alg == "HS256"):
+        try:
+            teacher = _verify_with_jwt_secret(token, settings)
+        except AuthenticationError as exc:
+            # Expired tokens stay rejected immediately. For signature/format mismatches
+            # (e.g. rotated secret), verify authoritatively via Supabase Auth when configured.
+            if "expired" in str(exc).lower() or get_supabase_auth_client() is None:
+                raise
+            teacher = _verify_with_supabase_api(token, settings)
+    elif get_supabase_auth_client() is not None:
+        # Modern Supabase projects sign JWTs with ES256/RS256 (JWKS); verify via Supabase Auth.
+        teacher = _verify_with_supabase_api(token, settings)
+    elif settings.supabase_jwt_secret:
+        teacher = _verify_with_jwt_secret(token, settings)
+    else:
+        raise AuthenticationError(
+            "Supabase authentication is not configured. Configure SUPABASE_JWT_SECRET or SUPABASE_URL."
+        )
 
     if not teacher.is_active:
         raise ForbiddenError("Your teacher account is inactive.")

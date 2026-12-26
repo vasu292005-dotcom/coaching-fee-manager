@@ -88,7 +88,31 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     configureApiClient({
       getAccessToken: () => accessTokenRef.current,
-      onUnauthorized: (err) => {
+      onUnauthorized: async (err) => {
+        // Avoid kicking a freshly OTP-verified teacher back to /login if Supabase
+        // itself confirms their session is still valid (e.g. backend JWT config mismatch).
+        if (supabase) {
+          try {
+            const { data, error } = await supabase.auth.getUser();
+            if (!error && data?.user) {
+              const now = Date.now();
+              if (now - authNoticeAtRef.current > 3000) {
+                authNoticeAtRef.current = now;
+                addToast({
+                  type: 'error',
+                  title: 'Backend Auth Error (401)',
+                  message:
+                    err?.message ||
+                    'Your login is valid, but the API rejected the token. Check Vercel Supabase env vars.',
+                });
+              }
+              return;
+            }
+          } catch {
+            // Proceed to sign out if Supabase session check fails
+          }
+        }
+
         const now = Date.now();
         if (now - authNoticeAtRef.current > 3000) {
           authNoticeAtRef.current = now;

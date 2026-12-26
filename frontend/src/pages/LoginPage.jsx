@@ -105,7 +105,7 @@ export function LoginPage() {
         title: `Welcome, ${teacher.name}`,
         message: 'Email verified. Signed in to your private Teacher workspace.',
       });
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err) {
       setError(err?.message || 'Invalid or expired OTP code.');
     } finally {

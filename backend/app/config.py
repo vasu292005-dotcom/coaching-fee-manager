@@ -128,7 +128,10 @@ def get_settings() -> Settings:
         cors_origins=origins,
         use_mock_data=use_mock_data,
         supabase_url=os.getenv("SUPABASE_URL", "").strip(),
-        supabase_anon_key=os.getenv("SUPABASE_ANON_KEY", "").strip(),
+        supabase_anon_key=(
+            os.getenv("SUPABASE_ANON_KEY", "").strip()
+            or os.getenv("SUPABASE_PUBLISHABLE_KEY", "").strip()
+        ),
         supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
         supabase_jwt_secret=os.getenv("SUPABASE_JWT_SECRET", "").strip(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
