@@ -58,8 +58,36 @@ def _append_missing_field_warnings(payload: GeminiExtractionPayload) -> GeminiEx
     return payload.model_copy(update={"warnings": warnings})
 
 
-def _create_genai_client(api_key: str) -> genai.Client:
-    return genai.Client(api_key=api_key)
+def _create_genai_client(api_key: str, api_version: str = "v1beta") -> genai.Client:
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version=api_version),
+    )
+
+
+def _discover_flash_models(genai_client: genai.Client) -> list[str]:
+    """Dynamically list available Gemini Flash models for the caller's API key on 404."""
+    flash_models: list[str] = []
+    other_gemini: list[str] = []
+    try:
+        for model in genai_client.models.list():
+            name = str(getattr(model, "name", "") or "").removeprefix("models/").strip()
+            if not name or not name.startswith("gemini"):
+                continue
+            lower = name.lower()
+            if any(skip in lower for skip in ("embedding", "imagen", "veo", "tts", "audio", "live", "aqa")):
+                continue
+            actions = [str(a) for a in (getattr(model, "supported_actions", None) or [])]
+            if actions and not any("generateContent" in a for a in actions):
+                continue
+            if "flash" in lower:
+                flash_models.append(name)
+            else:
+                other_gemini.append(name)
+    except Exception:
+        return []
+    # Prefer newest flash models first, then other generateContent Gemini models
+    return sorted(flash_models, reverse=True) + sorted(other_gemini, reverse=True)
 
 
 def extract_payment_from_screenshot(
@@ -82,9 +110,18 @@ def extract_payment_from_screenshot(
 
     genai_client = client or _create_genai_client(cfg.gemini_api_key)
 
+    clients_to_try: list[tuple[str, genai.Client]] = (
+        [("injected", client)]
+        if client is not None
+        else [
+            ("v1beta", genai_client),
+            ("v1", _create_genai_client(cfg.gemini_api_key, api_version="v1")),
+        ]
+    )
+
     candidate_models: list[str] = []
-    for m in (cfg.gemini_model, "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite"):
-        clean = (m or "").strip()
+    for m in (cfg.gemini_model, "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+        clean = (m or "").strip().removeprefix("models/")
         if clean and clean not in candidate_models:
             candidate_models.append(clean)
 
@@ -101,27 +138,53 @@ def extract_payment_from_screenshot(
 
     response = None
     last_exc: Optional[Exception] = None
-    for idx, model_name in enumerate(candidate_models):
-        logger.info(
-            "Dispatching screenshot extraction request (model=%s, mime_type=%s, bytes=%d)",
-            model_name,
-            mime_type,
-            len(image_bytes),
-        )
-        try:
-            response = genai_client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=config,
-            )
-            last_exc = None
-            break
-        except Exception as exc:
-            last_exc = exc
-            err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-            if str(err_status) == "404" and idx + 1 < len(candidate_models):
-                logger.warning("Gemini model '%s' returned 404; trying fallback model.", model_name)
+    for api_ver, active_client in clients_to_try:
+        tried_for_ver: set[str] = set()
+        queue = list(candidate_models)
+        discovered_added = False
+
+        while queue:
+            model_name = queue.pop(0)
+            if model_name in tried_for_ver:
                 continue
+            tried_for_ver.add(model_name)
+
+            logger.info(
+                "Dispatching screenshot extraction request (api=%s, model=%s, mime_type=%s, bytes=%d)",
+                api_ver,
+                model_name,
+                mime_type,
+                len(image_bytes),
+            )
+            try:
+                response = active_client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=config,
+                )
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+                if str(err_status) == "404":
+                    logger.warning(
+                        "Gemini model '%s' on %s returned 404; trying fallback.",
+                        model_name,
+                        api_ver,
+                    )
+                    if not queue and not discovered_added and client is None:
+                        discovered_added = True
+                        queue.extend(
+                            m for m in _discover_flash_models(active_client) if m not in tried_for_ver
+                        )
+                    continue
+                break
+
+        if response is not None:
+            break
+        err_status = getattr(last_exc, "code", None) or getattr(last_exc, "status_code", None)
+        if str(err_status) != "404":
             break
 
     if response is None:
@@ -129,9 +192,14 @@ def extract_payment_from_screenshot(
         err_type = type(exc).__name__
         err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
         logger.warning("Gemini API call failed: %s (status=%s)", err_type, err_status or "-")
-        detail_hint = f" ({err_type}" + (f", status {err_status})" if err_status else ")")
+        raw_msg = str(getattr(exc, "message", None) or "").strip()[:160]
+        detail_parts = [err_type]
+        if err_status:
+            detail_parts.append(f"status {err_status}")
+        detail_hint = f" ({', '.join(detail_parts)})"
+        msg_suffix = f": {raw_msg}" if raw_msg else ""
         raise ExternalServiceError(
-            f"Failed to analyze payment screenshot with Gemini AI{detail_hint}. Verify GEMINI_API_KEY and GEMINI_MODEL on Vercel.",
+            f"Failed to analyze payment screenshot with Gemini AI{detail_hint}{msg_suffix}. Verify GEMINI_API_KEY and GEMINI_MODEL on Vercel.",
             status_code=502,
         ) from exc
 
