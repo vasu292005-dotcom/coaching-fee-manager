@@ -166,12 +166,13 @@ def extract_payment_from_screenshot(
                 break
             except Exception as exc:
                 last_exc = exc
-                err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
-                if str(err_status) == "404":
+                err_status = str(getattr(exc, "code", None) or getattr(exc, "status_code", None) or "")
+                if err_status in {"404", "429", "500", "503", "504"}:
                     logger.warning(
-                        "Gemini model '%s' on %s returned 404; trying fallback.",
+                        "Gemini model '%s' on %s returned %s; trying fallback.",
                         model_name,
                         api_ver,
+                        err_status,
                     )
                     if not queue and not discovered_added and client is None:
                         discovered_added = True
@@ -183,8 +184,8 @@ def extract_payment_from_screenshot(
 
         if response is not None:
             break
-        err_status = getattr(last_exc, "code", None) or getattr(last_exc, "status_code", None)
-        if str(err_status) != "404":
+        err_status = str(getattr(last_exc, "code", None) or getattr(last_exc, "status_code", None) or "")
+        if err_status != "404":
             break
 
     if response is None:
