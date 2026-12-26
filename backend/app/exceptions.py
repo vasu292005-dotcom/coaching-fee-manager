@@ -128,10 +128,11 @@ def _map_postgrest_error(exc: PostgrestAPIError) -> tuple[int, str, str]:
             f"Value rejected by database rule ({code}): {raw_msg or 'check class level, fee pattern, or times'}.",
         )
     if code == "42501":
+        detail_suffix = f": {raw_msg}" if raw_msg else ""
         return (
             status.HTTP_403_FORBIDDEN,
             "FORBIDDEN",
-            f"Database security policy denied this action ({code}). Sign in again or verify RLS policies.",
+            f"Database security policy denied this action ({code}){detail_suffix}. Run migration 008_fix_rls_grants_and_triggers.sql in Supabase SQL Editor and sign in again.",
         )
     if code == "PGRST301" or code == "PGRST302":
         return (
