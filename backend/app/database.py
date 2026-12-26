@@ -29,15 +29,22 @@ def _get_pooled_http_client() -> httpx.Client:
         return _SHARED_HTTP_POOL
 
 
-def _build_client_options(*, use_shared_pool: bool = True) -> SyncClientOptions:
+def _build_client_options(
+    *,
+    use_shared_pool: bool = True,
+    extra_headers: Optional[dict[str, str]] = None,
+) -> SyncClientOptions:
     settings = get_settings()
-    return SyncClientOptions(
-        auto_refresh_token=False,
-        persist_session=False,
-        postgrest_client_timeout=settings.db_pool_timeout_seconds,
-        storage_client_timeout=20,
-        httpx_client=_get_pooled_http_client() if use_shared_pool else None,
-    )
+    kwargs: dict = {
+        "auto_refresh_token": False,
+        "persist_session": False,
+        "postgrest_client_timeout": settings.db_pool_timeout_seconds,
+        "storage_client_timeout": 20,
+        "httpx_client": _get_pooled_http_client() if use_shared_pool else None,
+    }
+    if extra_headers:
+        kwargs["headers"] = extra_headers
+    return SyncClientOptions(**kwargs)
 
 
 def get_pool_stats() -> dict:
@@ -99,7 +106,10 @@ def get_supabase_user_client(access_token: Optional[str]) -> Optional[Client]:
     client = create_client(
         settings.supabase_url,
         api_key,
-        options=_build_client_options(use_shared_pool=False),
+        options=_build_client_options(
+            use_shared_pool=False,
+            extra_headers={"Authorization": f"Bearer {access_token}"},
+        ),
     )
     try:
         client.postgrest.auth(access_token)

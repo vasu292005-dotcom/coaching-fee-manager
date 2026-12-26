@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError as PostgrestAPIError
+from storage3.exceptions import StorageApiError
 from app.services.error_tracking import capture_exception
 
 
@@ -188,6 +189,33 @@ def register_exception_handlers(app: FastAPI) -> None:
                     "code": err_code,
                     "message": message,
                     "details": {"request_id": request_id, "db_code": str(exc.code or "")},
+                }
+            },
+        )
+
+    @app.exception_handler(StorageApiError)
+    async def storage_exception_handler(request: Request, exc: StorageApiError) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        capture_exception(
+            exc,
+            request_id=request_id,
+            path=request.url.path,
+            method=request.method,
+            extra={"storage_code": str(exc.code or ""), "storage_status": str(exc.status or "")},
+        )
+        try:
+            raw_status = int(exc.status)
+        except (TypeError, ValueError):
+            raw_status = status.HTTP_502_BAD_GATEWAY
+        http_status = raw_status if 400 <= raw_status < 600 else status.HTTP_502_BAD_GATEWAY
+        msg = str(exc.message or "Supabase Storage request failed.").strip()
+        return JSONResponse(
+            status_code=http_status,
+            content={
+                "error": {
+                    "code": "STORAGE_ERROR",
+                    "message": f"Private screenshot storage error ({http_status}): {msg}",
+                    "details": {"request_id": request_id, "storage_code": str(exc.code or "")},
                 }
             },
         )

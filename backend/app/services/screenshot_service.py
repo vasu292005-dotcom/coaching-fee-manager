@@ -248,16 +248,23 @@ async def analyze_screenshot(
             file=raw_bytes,
             file_options={"content-type": mime_type, "upsert": "false"},
         )
-        supa_client.table("uploads").insert(
-            {
-                "id": upload_id,
-                "owner_id": current_user.id,
-                "screenshot_path": object_path,
-                "extracted_data": {"_fingerprint": fingerprint},
-                "processing_status": "pending",
-                "uploaded_by": current_user.id,
-            }
-        ).execute()
+        try:
+            supa_client.table("uploads").insert(
+                {
+                    "id": upload_id,
+                    "owner_id": current_user.id,
+                    "screenshot_path": object_path,
+                    "extracted_data": {"_fingerprint": fingerprint},
+                    "processing_status": "pending",
+                    "uploaded_by": current_user.id,
+                }
+            ).execute()
+        except Exception:
+            try:
+                supa_client.storage.from_(SCREENSHOT_BUCKET).remove([object_path])
+            except Exception:
+                pass
+            raise
     else:
         mock_store.UPLOADS.append(
             {

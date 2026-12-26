@@ -114,15 +114,27 @@ def fetch_active_students_from_supabase(
             return []
         res = (
             client.table("students")
-            .select("id, owner_id, student_code, student_name, class, class_days, batch_id, is_active, batches(id, batch_name, class, days)")
+            .select("id, owner_id, student_code, student_name, class, class_days, batch_id, is_active")
             .eq("owner_id", owner_id)
             .eq("is_active", True)
             .execute()
         )
         rows = getattr(res, "data", None) or []
+        batch_rows = (
+            getattr(
+                client.table("batches")
+                .select("id, batch_name, class, days")
+                .eq("owner_id", owner_id)
+                .execute(),
+                "data",
+                None,
+            )
+            or []
+        )
+        batches_by_id = {str(b["id"]): b for b in batch_rows}
         records: list[RegisteredStudentRecord] = []
         for row in rows:
-            batch_info: dict[str, Any] = row.get("batches") or {}
+            batch_info: dict[str, Any] = batches_by_id.get(str(row.get("batch_id") or "")) or {}
             days_val = batch_info.get("days") or []
             days_str = str(row.get("class_days") or (", ".join(days_val) if isinstance(days_val, list) else str(days_val or "")))
             records.append(
