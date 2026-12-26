@@ -1,12 +1,13 @@
 import { Bug, Download, Mail, RotateCcw, Save, ShieldCheck, Sliders, Trash2, User } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Card, CardHeader } from '../components/common/Card';
 import { Modal } from '../components/common/Modal';
 import { SystemHealthCard } from '../components/common/SystemHealthCard';
 import { PageHeader } from '../components/layout/PageHeader';
+import { ProfilePictureEditor } from '../components/settings/ProfilePictureEditor';
 import { env } from '../config/env';
 import { FEATURE_FLAG_DEFINITIONS } from '../config/featureFlags';
 import { THIRD_PARTY_SDKS_AUDIT, triggerCookiePreferences } from '../data/legalPolicies';
@@ -31,15 +32,27 @@ export function StaffAndSettingsPage() {
   const { addToast } = useToast();
   const { flags, setFlag, resetAll } = useFeatureFlags();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [displayName, setDisplayName] = useState(user?.name || '');
+  const [displayNameDraft, setDisplayNameDraft] = useState(null);
   const [profileError, setProfileError] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
-  const [centreForm, setCentreForm] = useState(settings);
+  const [centreFormDraft, setCentreFormDraft] = useState(null);
   const [settingsErrors, setSettingsErrors] = useState({});
   const [errorLogs, setErrorLogs] = useState(() => errorTracker.getRecentErrors());
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deletingWorkspace, setDeletingWorkspace] = useState(false);
+
+  const displayName = displayNameDraft !== null ? displayNameDraft : user?.name || '';
+  const centreForm = centreFormDraft !== null ? centreFormDraft : settings;
+  const setDisplayName = (val) => setDisplayNameDraft(val);
+  const setCentreForm = (val) => setCentreFormDraft(val);
+
+  useEffect(() => {
+    if (location.hash === '#profile') {
+      document.getElementById('profile')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [location.hash]);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -52,6 +65,7 @@ export function StaffAndSettingsPage() {
     setSavingProfile(true);
     try {
       await updateProfileName(cleaned);
+      setDisplayNameDraft(null);
       addToast({
         type: 'success',
         title: 'Teacher profile updated',
@@ -102,6 +116,7 @@ export function StaffAndSettingsPage() {
       monthlyDueDay: dueDay,
       lateFeePerDay: Number(centreForm.lateFeePerDay) || 0,
     });
+    setCentreFormDraft(null);
     addToast({
       type: 'success',
       title: 'Settings saved',
@@ -180,14 +195,16 @@ export function StaffAndSettingsPage() {
         }
       />
 
-      {/* Teacher Profile */}
-      <Card>
-        <CardHeader
-          title="Teacher Profile"
-          subtitle="Authenticated via passwordless email OTP. Every teacher owns an isolated workspace."
-          action={<Badge variant="teacher" />}
-        />
-        <form onSubmit={handleSaveProfile} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+      {/* Teacher Profile & Picture */}
+      <div id="profile" className="scroll-mt-20">
+        <Card>
+          <CardHeader
+            title="Teacher Profile"
+            subtitle="Manage your profile picture, display name, and verified account details."
+            action={<Badge variant="teacher" />}
+          />
+          <ProfilePictureEditor />
+          <form onSubmit={handleSaveProfile} noValidate className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
           <div>
             <label htmlFor="settings-display-name" className="block text-xs font-medium text-stone-700 mb-1">
               Full Name <span className="text-rose-600">*</span>
@@ -248,7 +265,8 @@ export function StaffAndSettingsPage() {
             </Button>
           </div>
         </form>
-      </Card>
+        </Card>
+      </div>
 
       {/* Centre & Fee Rules */}
       <Card>

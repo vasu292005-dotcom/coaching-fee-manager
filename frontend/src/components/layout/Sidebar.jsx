@@ -14,10 +14,12 @@ import {
 import { useMemo } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { SIDEBAR_NAV_ITEMS } from '../../config/navigation';
+import { useAuth } from '../../hooks/useAuth';
 import { useCoachingData } from '../../hooks/useCoachingData';
 import { usePermissions } from '../../hooks/usePermissions';
 import { computePendingDues } from '../../utils/feeCalculator';
 import { AppLogo } from '../common/AppLogo';
+import { TeacherAvatar } from '../common/TeacherAvatar';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -38,6 +40,7 @@ const NAV_GROUPS = [
 ];
 
 export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile }) {
+  const { user } = useAuth();
   const { settings, students, batches, payments } = useCoachingData();
   const permissions = usePermissions();
 
@@ -200,12 +203,33 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
         })}
       </nav>
 
-      {/* Bottom Session Card */}
-      {(!collapsed || isMobileDrawer) && (
-        <div className="p-3 border-t border-[#e6e5e0]">
-          <div className="rounded-xl bg-white/80 border border-[#e2e1dc] px-3 py-2.5 flex items-center justify-between text-xs">
+      {/* Bottom Teacher Profile & Session Card */}
+      <div className="p-3 border-t border-[#e6e5e0] space-y-2.5">
+        <Link
+          to="/settings#profile"
+          onClick={isMobileDrawer ? onCloseMobile : undefined}
+          title={collapsed && !isMobileDrawer ? `${user?.name || 'Teacher'} — Profile` : undefined}
+          className={`flex items-center gap-2.5 rounded-xl px-2 py-1.5 hover:bg-[#eaeae5]/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111214] ${
+            collapsed && !isMobileDrawer ? 'justify-center px-1' : ''
+          }`}
+        >
+          <TeacherAvatar src={user?.avatarUrl} name={user?.name} size="sm" />
+          {(!collapsed || isMobileDrawer) && (
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-[#111214] truncate">
+                {user?.name || 'Teacher'}
+              </p>
+              <p className="text-[11px] text-stone-600 truncate">
+                {user?.email || 'Manage profile'}
+              </p>
+            </div>
+          )}
+        </Link>
+
+        {(!collapsed || isMobileDrawer) && (
+          <div className="rounded-xl bg-white/80 border border-[#e2e1dc] px-3 py-2 flex items-center justify-between text-xs">
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-[0.06em] text-stone-400 font-semibold">
+              <p className="text-[10px] uppercase tracking-[0.06em] text-stone-500 font-semibold">
                 Academic Session
               </p>
               <p className="text-xs font-semibold text-[#111214] mt-0.5 tabular-nums">
@@ -213,12 +237,12 @@ export function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onCloseMobile
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-medium ring-1 ring-emerald-600/20 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
               Active
             </span>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 

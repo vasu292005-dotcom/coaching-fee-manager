@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from app.auth import AuthenticatedTeacher, get_current_teacher
 from app.config import get_settings
 from app.database import get_supabase_client, get_supabase_user_client
+from app.exceptions import NotFoundError
 from app.schemas import ProfileUpdateRequest, UserProfileResponse
-from app.services import mock_store
+from app.services import avatar_service, mock_store
 
 router = APIRouter(prefix="/api", tags=["Auth & Teacher Profile"])
 
@@ -13,12 +14,18 @@ async def get_my_profile(
     current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
 ) -> UserProfileResponse:
     """Return the authenticated teacher's profile (all accounts are teachers)."""
+    avatar_path, avatar_url = avatar_service.get_teacher_avatar_info(
+        current_teacher.id,
+        access_token=current_teacher.access_token,
+    )
     return UserProfileResponse(
         id=current_teacher.id,
         email=current_teacher.email,
         full_name=current_teacher.name,
         role="teacher",
         is_active=current_teacher.is_active,
+        avatar_path=avatar_path,
+        avatar_url=avatar_url,
     )
 
 
@@ -38,13 +45,72 @@ async def update_my_profile(
     elif current_teacher.id in mock_store.TEACHER_PROFILES:
         mock_store.TEACHER_PROFILES[current_teacher.id]["full_name"] = clean_name
 
+    avatar_path, avatar_url = avatar_service.get_teacher_avatar_info(
+        current_teacher.id,
+        access_token=current_teacher.access_token,
+    )
     return UserProfileResponse(
         id=current_teacher.id,
         email=current_teacher.email,
         full_name=clean_name,
         role="teacher",
         is_active=current_teacher.is_active,
+        avatar_path=avatar_path,
+        avatar_url=avatar_url,
     )
+
+
+@router.post("/auth/me/avatar", response_model=UserProfileResponse)
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> UserProfileResponse:
+    """Upload or replace only the authenticated teacher's own profile picture (<= 2 MB)."""
+    avatar_path, avatar_url = await avatar_service.upload_teacher_avatar(file, current_teacher)
+    return UserProfileResponse(
+        id=current_teacher.id,
+        email=current_teacher.email,
+        full_name=current_teacher.name,
+        role="teacher",
+        is_active=current_teacher.is_active,
+        avatar_path=avatar_path,
+        avatar_url=avatar_url,
+    )
+
+
+@router.delete("/auth/me/avatar", response_model=UserProfileResponse)
+async def delete_my_avatar(
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> UserProfileResponse:
+    """Delete the authenticated teacher's profile picture and return to the default initials avatar."""
+    avatar_service.delete_teacher_avatar(current_teacher)
+    return UserProfileResponse(
+        id=current_teacher.id,
+        email=current_teacher.email,
+        full_name=current_teacher.name,
+        role="teacher",
+        is_active=current_teacher.is_active,
+        avatar_path=None,
+        avatar_url=None,
+    )
+
+
+@router.get("/auth/me/avatar/signed-url")
+async def get_my_avatar_signed_url(
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> dict:
+    """Return a short-lived signed URL for the authenticated teacher's own profile picture."""
+    avatar_path, avatar_url = avatar_service.get_teacher_avatar_info(
+        current_teacher.id,
+        access_token=current_teacher.access_token,
+    )
+    if not avatar_path or not avatar_url:
+        raise NotFoundError("No profile picture is set for your account.")
+    return {
+        "avatar_path": avatar_path,
+        "signed_url": avatar_url,
+        "expires_in_seconds": avatar_service.AVATAR_SIGNED_URL_TTL,
+    }
 
 
 @router.delete("/auth/me/data")
@@ -72,6 +138,12 @@ async def delete_my_workspace_data(
             or []
         )
         paths = [r["screenshot_path"] for r in upload_rows if r.get("screenshot_path")]
+        avatar_path, _ = avatar_service.get_teacher_avatar_info(
+            owner_id,
+            access_token=current_teacher.access_token,
+        )
+        if avatar_path:
+            paths.append(avatar_path)
         if paths:
             try:
                 client.storage.from_("payment-screenshots").remove(paths)

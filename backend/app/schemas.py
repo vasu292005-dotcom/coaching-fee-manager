@@ -382,6 +382,8 @@ class UserProfileResponse(BaseModel):
     full_name: str
     role: Literal["teacher"] = "teacher"
     is_active: bool = True
+    avatar_path: Optional[str] = None
+    avatar_url: Optional[str] = None
 
 
 class ProfileUpdateRequest(BaseModel):

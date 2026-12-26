@@ -12,7 +12,7 @@ const AUTH_STORAGE_KEY = 'cfm_teacher_auth_v3';
  * Fetches (or provisions on first OTP login) the logged-in teacher's profile.
  * Never reads client metadata to assign roles; every verified user is a teacher.
  */
-async function resolveSupabaseTeacherProfile(authUser) {
+async function resolveSupabaseTeacherProfile(authUser, explicitAccessToken = null) {
   if (!supabase || !authUser) return null;
 
   const fallbackName =
@@ -25,6 +25,20 @@ async function resolveSupabaseTeacherProfile(authUser) {
     .eq('id', authUser.id)
     .maybeSingle();
 
+  let avatarPath = null;
+  let avatarUrl = null;
+  if (explicitAccessToken) {
+    try {
+      const profileRes = await apiClient.get('/api/auth/me', {
+        accessToken: explicitAccessToken,
+      });
+      avatarPath = profileRes?.avatar_path || null;
+      avatarUrl = profileRes?.avatar_url || null;
+    } catch {
+      // Avatar column / API optional until migration 010 is applied
+    }
+  }
+
   if (!error && existing) {
     if (existing.is_active === false) {
       return null;
@@ -35,6 +49,8 @@ async function resolveSupabaseTeacherProfile(authUser) {
       name: existing.full_name || fallbackName,
       role: 'teacher',
       isActive: true,
+      avatarPath,
+      avatarUrl,
     };
   }
 
@@ -44,6 +60,8 @@ async function resolveSupabaseTeacherProfile(authUser) {
     name: fallbackName,
     role: 'teacher',
     isActive: true,
+    avatarPath,
+    avatarUrl,
   };
 }
 
@@ -157,7 +175,10 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      const teacherProfile = await resolveSupabaseTeacherProfile(session.user);
+      const teacherProfile = await resolveSupabaseTeacherProfile(
+        session.user,
+        session.access_token,
+      );
       if (!teacherProfile) {
         await supabase.auth.signOut();
         if (mounted) {
@@ -210,7 +231,10 @@ export function AuthProvider({ children }) {
     const result = await authService.verifyEmailOtp({ email, otp, fullName });
 
     if (supabase) {
-      const teacherProfile = await resolveSupabaseTeacherProfile(result.authUser);
+      const teacherProfile = await resolveSupabaseTeacherProfile(
+        result.authUser,
+        result.session?.access_token || null,
+      );
       if (!teacherProfile) {
         await supabase.auth.signOut();
         throw new Error('Unable to load your teacher profile.');
@@ -250,6 +274,63 @@ export function AuthProvider({ children }) {
     },
     [user, accessToken],
   );
+
+  const uploadAvatar = useCallback(
+    async (file) => {
+      if (!file) throw new Error('Select an image file first.');
+      if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          const updated = await apiClient.postFormData('/api/auth/me/avatar', formData, {
+            accessToken,
+          });
+          setUser((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  avatarPath: updated?.avatar_path || null,
+                  avatarUrl: updated?.avatar_url || null,
+                }
+              : prev,
+          );
+          return updated;
+        } catch (err) {
+          if (!env.useMockData || !err?.isNetworkError) throw err;
+        }
+      }
+
+      // Offline mock mode fallback: store local data URL scoped strictly to this user
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read cropped avatar.'));
+        reader.readAsDataURL(file);
+      });
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              avatarPath: `${prev.id}/avatar/local-mock.webp`,
+              avatarUrl: dataUrl,
+            }
+          : prev,
+      );
+      return { avatar_url: dataUrl };
+    },
+    [accessToken],
+  );
+
+  const removeAvatar = useCallback(async () => {
+    if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+      try {
+        await apiClient.delete('/api/auth/me/avatar', { accessToken });
+      } catch (err) {
+        if (!env.useMockData || !err?.isNetworkError) throw err;
+      }
+    }
+    setUser((prev) => (prev ? { ...prev, avatarPath: null, avatarUrl: null } : prev));
+  }, [accessToken]);
 
   const logout = useCallback(async () => {
     if (supabase) {
@@ -312,6 +393,8 @@ export function AuthProvider({ children }) {
         sendOtp,
         verifyOtp,
         updateProfileName,
+        uploadAvatar,
+        removeAvatar,
         logout,
         deleteAccountData,
       }}
