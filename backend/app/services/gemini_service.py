@@ -82,28 +82,50 @@ def extract_payment_from_screenshot(
 
     genai_client = client or _create_genai_client(cfg.gemini_api_key)
 
-    logger.info(
-        "Dispatching screenshot extraction request (model=%s, mime_type=%s, bytes=%d)",
-        cfg.gemini_model,
-        mime_type,
-        len(image_bytes),
-    )
+    candidate_models: list[str] = []
+    for m in (cfg.gemini_model, "gemini-flash-latest", "gemini-3.8-flash", "gemini-3.5-flash-lite"):
+        clean = (m or "").strip()
+        if clean and clean not in candidate_models:
+            candidate_models.append(clean)
 
-    try:
-        response = genai_client.models.generate_content(
-            model=cfg.gemini_model,
-            contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                "Extract the WhatsApp student details and UPI receipt payment details into the structured JSON schema.",
-            ],
-            config=types.GenerateContentConfig(
-                system_instruction=EXTRACTION_SYSTEM_INSTRUCTION,
-                temperature=0.0,
-                response_mime_type="application/json",
-                response_schema=GeminiExtractionPayload,
-            ),
+    config = types.GenerateContentConfig(
+        system_instruction=EXTRACTION_SYSTEM_INSTRUCTION,
+        temperature=0.0,
+        response_mime_type="application/json",
+        response_schema=GeminiExtractionPayload,
+    )
+    contents = [
+        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+        "Extract the WhatsApp student details and UPI receipt payment details into the structured JSON schema.",
+    ]
+
+    response = None
+    last_exc: Optional[Exception] = None
+    for idx, model_name in enumerate(candidate_models):
+        logger.info(
+            "Dispatching screenshot extraction request (model=%s, mime_type=%s, bytes=%d)",
+            model_name,
+            mime_type,
+            len(image_bytes),
         )
-    except Exception as exc:
+        try:
+            response = genai_client.models.generate_content(
+                model=model_name,
+                contents=contents,
+                config=config,
+            )
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+            if str(err_status) == "404" and idx + 1 < len(candidate_models):
+                logger.warning("Gemini model '%s' returned 404; trying fallback model.", model_name)
+                continue
+            break
+
+    if response is None:
+        exc = last_exc or RuntimeError("Gemini request returned no response.")
         err_type = type(exc).__name__
         err_status = getattr(exc, "code", None) or getattr(exc, "status_code", None)
         logger.warning("Gemini API call failed: %s (status=%s)", err_type, err_status or "-")

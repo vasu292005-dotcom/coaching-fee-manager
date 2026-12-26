@@ -135,7 +135,7 @@ def get_settings() -> Settings:
         supabase_service_role_key=os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
         supabase_jwt_secret=os.getenv("SUPABASE_JWT_SECRET", "").strip(),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-flash-latest").strip() or "gemini-flash-latest",
         database_pool_url=os.getenv("DATABASE_POOL_URL", "").strip(),
         db_pool_max_connections=_int_env("DB_POOL_MAX_CONNECTIONS", 100, minimum=5),
         db_pool_max_keepalive=_int_env("DB_POOL_MAX_KEEPALIVE", 20, minimum=1),
