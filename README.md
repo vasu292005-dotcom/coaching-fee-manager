@@ -13,6 +13,9 @@
   </p>
 
   <p>
+    <a href="https://coaching-fee-manager.vercel.app/">
+      <img src="https://img.shields.io/badge/Live_App-coaching--fee--manager.vercel.app-059669?style=flat-square&logo=vercel&logoColor=white" alt="Live Website" />
+    </a>
     <a href="https://github.com/vasu292005-dotcom/coaching-fee-manager/actions/workflows/staging.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/vasu292005-dotcom/coaching-fee-manager/staging.yml?branch=staging&style=flat-square&label=Staging%20CI&cacheSeconds=300" alt="Staging CI Status" />
     </a>
@@ -34,14 +37,17 @@
     <img src="https://img.shields.io/badge/FastAPI-Python_3.12+-059669?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
     <img src="https://img.shields.io/badge/Supabase-PostgreSQL_%26_RLS-10B981?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
     <img src="https://img.shields.io/badge/Gemini_API-google--genai-6366F1?style=flat-square&logo=googlegemini&logoColor=white" alt="Gemini API" />
+    <img src="https://img.shields.io/badge/Vercel-Multi--Service-111214?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
   </p>
 
   <p>
+    <a href="https://coaching-fee-manager.vercel.app/"><strong>Live Website</strong></a> ·
     <a href="#application-screenshots">Screenshots</a> ·
     <a href="#system-architecture">Architecture</a> ·
     <a href="#installation-and-local-setup">Local Setup</a> ·
     <a href="#api-documentation">API Reference</a> ·
-    <a href="#deployment-guide">Deployment</a>
+    <a href="#deployment-guide">Deployment</a> ·
+    <a href="#troubleshooting">Troubleshooting</a>
   </p>
 
 </div>
@@ -73,6 +79,7 @@
 - [API Documentation](#api-documentation)
 - [Security and Privacy](#security-and-privacy)
 - [Deployment Guide](#deployment-guide)
+- [Troubleshooting](#troubleshooting)
 - [Future Improvements](#future-improvements)
 - [Contributing](#contributing)
 - [License](#license)
@@ -82,7 +89,7 @@
 
 ## About the Project
 
-**Coaching Fee Manager** is a dedicated fee-management and receipt-verification workspace built for independent coaching educators and tuition centres.
+**Coaching Fee Manager** is a full-stack **coaching fee management software** and **student fee management system** built for independent coaching educators and tuition centres. As a lightweight **coaching institute management** and **student payment management** platform, it combines batch scheduling, recurring billing, and receipt verification inside one responsive workspace — live at **[coaching-fee-manager.vercel.app](https://coaching-fee-manager.vercel.app/)**.
 
 ### The Problem
 
@@ -120,7 +127,7 @@ Coaching Fee Manager replaces ad-hoc tracking with a structured, multi-teacher l
 - **Multiple Billing Cycles** — Supports `monthly`, `quarterly`, `half_yearly`, and `annual` fee patterns with cycle-aware obligation generation.
 
 ### Payments, AI Intake & Fraud Safeguards
-- **WhatsApp Screenshot AI Extraction** — Upload JPG, JPEG, PNG, or WEBP screenshots (up to 5 MB) for server-side structured extraction via `google-genai` (`gemini-2.5-flash` default). Preserves original UTR strings and never invents unreadable fields.
+- **WhatsApp Screenshot AI Extraction** — Upload JPG, JPEG, PNG, or WEBP screenshots (up to 5 MB) for server-side structured extraction via `google-genai` (`gemini-flash-latest` default on `v1beta`, with `10s` per-call timeout, up to 3 attempts, automatic `404`/`429`/`503` backup Flash failover, and `models.list()` discovery on `404`). Preserves original UTR strings and never invents unreadable fields.
 - **Student Matching Engine** — Matches extracted details against only the authenticated teacher's active students using exact name, normalization, class, batch, and class-day scoring, surfacing mismatch warnings and ambiguous candidates for manual selection.
 - **Multi-Month & Partial Fee Allocation** — Suggests a fee month from the payment date while displaying all older unpaid obligations; prevents overpayment allocations or mismatched totals atomically.
 - **Exact + Perceptual Duplicate Screenshot Guard** — Combines server/client SHA-256 hashing with multi-crop 64-bit difference hashes (`dHash`) and normalized UTR checks to flag identical uploads *and* cropped/re-captured screenshots of previously submitted receipts (`409 Conflict`).
@@ -130,7 +137,7 @@ Coaching Fee Manager replaces ad-hoc tracking with a structured, multi-teacher l
 - **Pending Fees & WhatsApp Reminders** — Filterable due tracking with pre-filled WhatsApp reminder links (`wa.me`) and one-click copy.
 - **7 Allocation-Driven Financial Reports** — Daily, weekly, monthly, batch-wise, class-wise, student-wise, and pending fee reports with Recharts visualizations and CSV export.
 - **Responsive Phone & Laptop UI** — Code-split route pages, vendor chunking, collapsible sidebar, mobile bottom nav with drawer menu, card views for all data/report tables, swipe quick actions, dark-mode radial wipe toggle, stacked undo toasts, and global `Ctrl+K` command menu.
-- **Privacy & Operations** — Built-in Privacy Policy, Terms of Service, Cookie Policy, Data Deletion page, cookie consent banner, third-party SDK audit, JSON workspace export, full workspace erasure endpoint, runtime feature flags, client/server error telemetry, and `/api/health` readiness probes with pooled `httpx` connections.
+- **Privacy, SEO & Operations** — Public product landing page at `/`, `robots.txt`, `sitemap.xml`, `llms.txt`, dynamic canonical and `noindex` route metadata, built-in Privacy Policy, Terms of Service, Cookie Policy, Data Deletion page, cookie consent banner, third-party SDK audit, JSON workspace export, full workspace erasure endpoint, runtime feature flags, client/server error telemetry, and `/api/health` readiness probes with pooled `httpx` connections.
 
 ---
 
@@ -219,10 +226,10 @@ All screenshots below are genuine captures from the running React + Vite fronten
 | :--- | :--- |
 | **Frontend** | [React 19](https://react.dev/), [Vite 8](https://vite.dev/), [Tailwind CSS v4](https://tailwindcss.com/), [React Router v7](https://reactrouter.com/), [Lucide React](https://lucide.dev/), [Recharts 3](https://recharts.org/) |
 | **Backend** | [Python 3.12+](https://www.python.org/), [FastAPI](https://fastapi.tiangolo.com/), [Pydantic v2](https://docs.pydantic.dev/), [Uvicorn](https://www.uvicorn.org/), [PyJWT](https://pyjwt.readthedocs.io/), `python-dotenv`, `python-multipart`, pooled `httpx` |
-| **Database** | [Supabase PostgreSQL](https://supabase.com/database) with Row Level Security (`FORCE ROW LEVEL SECURITY`), triggers, views, and atomic PL/pgSQL RPCs |
-| **Authentication** | [Supabase Auth](https://supabase.com/auth) passwordless Email OTP (`signInWithOtp` / `verifyOtp`) + backend JWT verification |
+| **Database** | [Supabase PostgreSQL](https://supabase.com/database) with Row Level Security (`ENABLE ROW LEVEL SECURITY`), explicit least-privilege `GRANT`s, triggers, views, and atomic PL/pgSQL RPCs |
+| **Authentication** | [Supabase Auth](https://supabase.com/auth) passwordless Email OTP (`signInWithOtp` / `verifyOtp`) + backend JWT verification (`HS256` & `ES256`/Auth API fallback) |
 | **File Storage** | [Supabase Storage](https://supabase.com/storage) private bucket (`payment-screenshots`) with short-lived signed URLs |
-| **AI / Receipt Extraction** | [Google Gen AI SDK (`google-genai`)](https://ai.google.dev/gemini-api/docs) targeting `gemini-2.5-flash` (configurable via `GEMINI_MODEL`) |
+| **AI / Receipt Extraction** | [Google Gen AI SDK (`google-genai`)](https://ai.google.dev/gemini-api/docs) targeting `gemini-flash-latest` on `v1beta` (configurable via `GEMINI_MODEL`, with automatic backup model failover) |
 | **Deployment & CI** | [Vercel](https://vercel.com/) multi-service deployment (`vercel.json`), [GitHub Actions](https://github.com/features/actions) staging CI, [Dependabot](https://github.com/dependabot) |
 | **Linting & Testing** | [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) (frontend), Python `unittest` + FastAPI `TestClient` (backend) |
 
@@ -294,7 +301,7 @@ Coaching-Fee-Manager/
 │   │   ├── main.py                  # FastAPI app factory, CORS, request-ID middleware
 │   │   ├── schemas.py               # Request/response Pydantic models
 │   │   └── schemas_extraction.py    # Gemini structured JSON schema
-│   ├── tests/                       # 9 unittest modules (35+ test cases)
+│   ├── tests/                       # 9 unittest modules (39 test cases)
 │   ├── .env.example
 │   ├── .env.staging.example
 │   └── requirements.txt
@@ -302,15 +309,18 @@ Coaching-Fee-Manager/
 │   └── screenshots/                 # Real desktop & mobile application captures
 ├── frontend/
 │   ├── public/
-│   │   └── logo.jpg                 # Compressed app icon & favicon
+│   │   ├── llms.txt                 # LLM-friendly public documentation index
+│   │   ├── logo.jpg                 # Compressed app icon & favicon
+│   │   ├── robots.txt               # Crawler directives & sitemap reference
+│   │   └── sitemap.xml              # XML sitemap for public routes
 │   ├── src/
 │   │   ├── components/              # Layout, common UI, charts, modals, drawers, compliance
 │   │   ├── config/                  # env.js, featureFlags.js, navigation.js
 │   │   ├── context/                 # Auth, CoachingData, Theme, Toast providers
 │   │   ├── data/                    # Legal policy audit & local mock seed data
-│   │   ├── hooks/                   # Auth, data, debounce, meta, flags, theme, toast
+│   │   ├── hooks/                   # Auth, data, debounce, meta/canonical, flags, theme, toast
 │   │   ├── lib/                     # supabaseClient.js, api.js
-│   │   ├── pages/                   # 11 lazy-loaded route pages
+│   │   ├── pages/                   # 12 lazy-loaded route pages (incl. public LandingPage)
 │   │   ├── routes/                  # AppRoutes.jsx & ProtectedRoute.jsx
 │   │   ├── services/                # API client, domain services, errorTracker
 │   │   ├── types/                   # apiTypes.js JSDoc mappers
@@ -329,7 +339,9 @@ Coaching-Fee-Manager/
 │       ├── 005_teacher_ownership_and_otp.sql
 │       ├── 006_fee_patterns_billing_cycles.sql
 │       ├── 006_flexible_class_levels.sql
-│       └── 007_indexes_pooling_rls_hardening.sql
+│       ├── 007_indexes_pooling_rls_hardening.sql
+│       ├── 008_fix_rls_grants_and_triggers.sql
+│       └── 009_fix_storage_rls_policies.sql
 ├── .gitignore
 ├── README.md
 └── vercel.json                      # Multi-service routing & CDN cache headers
@@ -377,7 +389,9 @@ Review and execute the SQL migrations **in order** inside the Supabase SQL Edito
 2. `005_teacher_ownership_and_otp.sql` *(converts schema to multi-teacher `owner_id` isolation & OTP provisioning)*
 3. `006_fee_patterns_billing_cycles.sql` *(adds `monthly` / `quarterly` / `half_yearly` / `annual` billing cycles)*
 4. `006_flexible_class_levels.sql` *(relaxes class constraints to accept any non-empty label up to 40 chars)*
-5. `007_indexes_pooling_rls_hardening.sql` *(enforces `FORCE ROW LEVEL SECURITY` and adds composite/partial indexes)*
+5. `007_indexes_pooling_rls_hardening.sql` *(adds composite/partial indexes and ensures RLS is enabled on all exposed tables)*
+6. `008_fix_rls_grants_and_triggers.sql` *(keeps RLS enabled, disables `FORCE ROW LEVEL SECURITY` so `SECURITY DEFINER` triggers work, adds explicit least-privilege `GRANT`s for `authenticated`, and reloads PostgREST schema cache)*
+7. `009_fix_storage_rls_policies.sql` *(fixes the private `payment-screenshots` `INSERT` policy while keeping per-teacher path isolation and bucket-level MIME/5 MB limits)*
 
 Also verify in **Supabase Dashboard → Storage** that the bucket `payment-screenshots` exists and is set to **Private** (`public = false`).
 
@@ -480,7 +494,7 @@ USE_MOCK_DATA=true SUPABASE_URL=" " SUPABASE_ANON_KEY=" " SUPABASE_SERVICE_ROLE_
 | `DB_POOL_MAX_KEEPALIVE` | Max keep-alive connections retained in pool. | No (`20`) |
 | `DB_POOL_TIMEOUT_SECONDS` | Pooled client request timeout in seconds. | No (`12`) |
 | `GEMINI_API_KEY` | Google Gemini API key (server-side only). | Live AI extraction |
-| `GEMINI_MODEL` | Gemini model ID used by `google-genai`. | No (`gemini-2.5-flash`) |
+| `GEMINI_MODEL` | Gemini model ID used by `google-genai`. | No (`gemini-flash-latest`) |
 | `ERROR_TRACKING_DSN` | Optional webhook/ingest URL for backend exception telemetry. | No |
 | `FEATURE_AI_EXTRACTION` | Server flag toggling Gemini receipt extraction (`true`/`false`). | No (`true`) |
 | `FEATURE_DUPLICATE_SCREENSHOT_GUARD` | Server flag toggling duplicate screenshot checks (`true`/`false`). | No (`true`) |
@@ -490,7 +504,7 @@ USE_MOCK_DATA=true SUPABASE_URL=" " SUPABASE_ANON_KEY=" " SUPABASE_SERVICE_ROLE_
 
 ## Database Design
 
-After running migrations `001`–`007`, every operational table is scoped by `owner_id` (referencing `public.profiles(id)` / `auth.users(id)`), with composite foreign keys guaranteeing child records can never reference another teacher's parent records.
+After running migrations `001`–`009`, every operational table is scoped by `owner_id` (referencing `public.profiles(id)` / `auth.users(id)`), with composite foreign keys guaranteeing child records can never reference another teacher's parent records.
 
 ```mermaid
 erDiagram
@@ -679,9 +693,9 @@ All endpoints under `/api` (except health and feature-flag probes) require an `A
 
 ## Security and Privacy
 
-- **Authentication & Authorization** — Every protected route requires a valid Supabase Bearer JWT; roles are fixed server-side as `teacher` and client-supplied metadata is never trusted for ownership or privilege escalation.
-- **Database Row Level Security** — Migration `007_indexes_pooling_rls_hardening.sql` enables and forces RLS on all 10 exposed `public` tables, revokes `anon` table privileges, and pairs RLS policies with composite `(id, owner_id)` foreign keys.
-- **Private Storage Security** — `payment-screenshots` remains private (`public = false`) with path format `<teacher_uuid>/<upload_uuid>/<file_uuid>.<ext>` (zero PII in filenames), MIME/extension validation (`jpg`, `jpeg`, `png`, `webp`), a 5 MB upload cap, and short-lived signed URLs.
+- **Authentication & Authorization** — Every protected route requires a valid Supabase Bearer JWT (supporting legacy `HS256` local verification and `ES256`/asymmetric verification via Supabase Auth); roles are fixed server-side as `teacher` and client-supplied metadata is never trusted for ownership or privilege escalation.
+- **Database Row Level Security** — Migrations `007`–`008` keep RLS enabled on all 10 exposed `public` tables, revoke `anon` privileges, grant explicit least-privilege access to `authenticated`, disable `FORCE ROW LEVEL SECURITY` only so `SECURITY DEFINER` audit/profile triggers run safely, and pair RLS policies with composite `(id, owner_id)` foreign keys.
+- **Private Storage Security** — Migration `009` keeps `payment-screenshots` private (`public = false`) with path format `<teacher_uuid>/<upload_uuid>/<file_uuid>.<ext>` (zero PII in filenames), bucket-enforced MIME/extension validation (`jpg`, `jpeg`, `png`, `webp`) and 5 MB upload cap, strict teacher-prefix RLS policies, and short-lived signed URLs.
 - **Secrets Isolation** — `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_JWT_SECRET` stay strictly on the backend. Frontend code consumes only public `VITE_*` values.
 - **API & Input Safety** — Explicit CORS origin allowlists (wildcards rejected), Pydantic request validation, `X-Request-ID` tracing, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, and strict `409 Conflict` checks on duplicate UTRs and duplicate screenshots.
 - **Privacy & Minor Student Safeguards** — Collects only essential academic/guardian contact fields (no student personal phones, addresses, or government IDs), includes enrollment consent checks for minors under 18, zero advertising/tracking SDKs, cookie consent banner, JSON/CSV export, and full workspace data deletion.
@@ -694,19 +708,32 @@ If you discover a security vulnerability, please **do not** open a public issue 
 
 ## Deployment Guide
 
-This repository is configured for **Vercel Multi-Service Deployment** via [`vercel.json`](vercel.json):
+This repository is configured for **Vercel Multi-Service Deployment** via [`vercel.json`](vercel.json) and deployed at **[coaching-fee-manager.vercel.app](https://coaching-fee-manager.vercel.app/)**:
 
 - **`frontend`** (`root: "frontend"`, `framework: "vite"`) — Serves `/` and SPA routes over Vercel's edge CDN with immutable 1-year caching on `/assets/(.*)` and 1-day + stale-while-revalidate caching on `/logo.jpg`.
 - **`backend`** (`root: "backend"`, `framework: "fastapi"`, `entrypoint: "app.main:app"`) — Serves `/api/(.*)` with `Cache-Control: no-store`.
 
 ### Deployment Steps
 
-1. **Supabase Setup** — Create separate staging and production Supabase projects, run migrations `001`–`007` in order, enable Email OTP, and confirm `payment-screenshots` is a private bucket.
+1. **Supabase Setup** — Create separate staging and production Supabase projects, run migrations `001`–`009` in order, enable Email OTP, and confirm `payment-screenshots` is a private bucket.
 2. **Import into Vercel** — Connect the GitHub repository (`vasu292005-dotcom/coaching-fee-manager`). Vercel detects `vercel.json` and splits routes automatically.
-3. **Set Environment Variables** — Configure production/staging keys in Vercel project settings using [`frontend/.env.example`](frontend/.env.example) / [`backend/.env.example`](backend/.env.example) (and `.env.staging.example` templates for the `staging` branch). Leave `VITE_API_BASE_URL` empty on Vercel so requests use same-origin `/api/*` rewrites.
-4. **Verify After Deploy** — Probe `GET /api/health` and `GET /api/health/ready`, test OTP sign-in with two separate teacher accounts, and confirm cross-teacher isolation.
+3. **Set Environment Variables** — Configure production/staging keys in Vercel project settings using [`frontend/.env.example`](frontend/.env.example) / [`backend/.env.example`](backend/.env.example) (and `.env.staging.example` templates for the `staging` branch). Leave `VITE_API_BASE_URL` empty on Vercel so requests use same-origin `/api/*` rewrites. Set `CORS_ORIGINS` to your exact deployed HTTPS origin (no trailing slash) and redeploy.
+4. **Configure Supabase Auth URLs** — In **Supabase → Authentication → URL Configuration**, set **Site URL** to your live HTTPS origin and add `https://<your-domain>/**` under **Redirect URLs**.
+5. **Verify After Deploy** — Probe `GET /api/health` and `GET /api/health/ready`, test OTP sign-in with two separate teacher accounts, verify cross-teacher isolation, and confirm `/robots.txt`, `/sitemap.xml`, and `/llms.txt` return HTTP `200`.
 
 > **CI / Staging Pipeline:** Pushing to the `staging` branch or opening a pull request triggers [`.github/workflows/staging.yml`](.github/workflows/staging.yml), which runs frontend lint, Vite production build, and the backend `unittest` suite.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| **Redirects back to `/login` after OTP verification** | Backend rejected a Supabase `ES256` JWT or mismatched secret. | Pull latest `backend/app/auth.py` (verifies `ES256` tokens via Supabase Auth), confirm `SUPABASE_URL` & `SUPABASE_ANON_KEY` are set on Vercel, and check Supabase Auth Redirect URLs. |
+| **`42501` database security policy denied on Batches/Students** | `FORCE ROW LEVEL SECURITY` blocked `SECURITY DEFINER` triggers or `authenticated` lacked table `GRANT`s. | Run [`supabase/migrations/008_fix_rls_grants_and_triggers.sql`](supabase/migrations/008_fix_rls_grants_and_triggers.sql) in Supabase SQL Editor and sign in again. |
+| **`403` new row violates row-level security policy on screenshot upload** | Earlier Storage `INSERT` policy checked `metadata` before Storage populated it. | Run [`supabase/migrations/009_fix_storage_rls_policies.sql`](supabase/migrations/009_fix_storage_rls_policies.sql) in Supabase SQL Editor. |
+| **Gemini AI returns `404` or `503` high-demand spike** | Retired model alias (`gemini-2.5-flash`) or temporary Google traffic spike. | Set `GEMINI_MODEL=gemini-flash-latest` (or `gemini-3.5-flash-lite` for lighter latency) on the backend; the service automatically caps retries at 3 with a 10s timeout. |
+| **`vite:command-lock` when running `npm run dev`** | Another Vite dev server is already running for this project on port `5173`. | Stop the existing PID shown in the error (or close the other terminal) before restarting `npm run dev`. |
 
 ---
 
@@ -744,6 +771,7 @@ This repository does **not** currently include a `LICENSE` file. All rights are 
 
 ## Contact and Acknowledgements
 
+- **Live Website:** [coaching-fee-manager.vercel.app](https://coaching-fee-manager.vercel.app/)
 - **Author / Maintainer:** [vasu292005-dotcom](https://github.com/vasu292005-dotcom)
 - **Repository:** [github.com/vasu292005-dotcom/coaching-fee-manager](https://github.com/vasu292005-dotcom/coaching-fee-manager)
 - **Issues & Feature Requests:** [GitHub Issues](https://github.com/vasu292005-dotcom/coaching-fee-manager/issues)
