@@ -15,6 +15,7 @@ import { feeService } from '../services/feeService';
 import { reportService } from '../services/reportService';
 import { scheduleService } from '../services/scheduleService';
 import { studentService } from '../services/studentService';
+import { mapApiPaymentToFrontend } from '../types/apiTypes';
 
 const STORAGE_PREFIX = 'cfm_teacher_workspace_v8';
 
@@ -423,21 +424,73 @@ export function CoachingDataProvider({ children }) {
     }));
   }, []);
 
-  const recordPayment = useCallback((formValues, source = 'manual') => {
-    let createdPayment = null;
-    setState((prev) => {
-      const student = prev.students.find((s) => s.id === formValues.studentId);
-      if (!student) return prev;
-      createdPayment = feeService.createPaymentPayload(formValues, student, prev.payments, source);
-      return {
-        ...prev,
-        payments: [createdPayment, ...prev.payments],
-      };
-    });
-    return createdPayment;
-  }, []);
+  const recordPayment = useCallback(
+    async (formValues, source = 'manual') => {
+      const student = state.students.find((s) => s.id === formValues.studentId);
+      if (!student) {
+        throw new Error('Selected student was not found.');
+      }
 
-  const recordAllocatedPayment = useCallback((formValues, source = 'whatsapp_ai') => {
+      const amount = Math.round(Number(formValues.amount) || 0);
+      const allocations =
+        Array.isArray(formValues.allocations) && formValues.allocations.length > 0
+          ? formValues.allocations.map((a) => ({
+              monthKey: a.monthKey,
+              allocatedAmount: Math.round(Number(a.allocatedAmount) || 0),
+            }))
+          : [{ monthKey: formValues.monthKey, allocatedAmount: amount }];
+
+      if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
+        try {
+          const confirmRes = await feeService.confirmPaymentWithBackend({
+            accessToken,
+            payload: {
+              studentId: student.id,
+              allocations,
+              amount,
+              transactionId: formValues.utr || '',
+              transactionDate: formValues.paidDate || new Date().toISOString().slice(0, 10),
+              senderName: formValues.senderName || student.guardianName || student.name,
+              paymentMethod: formValues.mode || 'UPI',
+              paymentStatus: source === 'whatsapp_ai' ? 'needs_verification' : 'recorded',
+              screenshotPath: formValues.screenshotPath || null,
+              notes: formValues.notes?.trim() || 'Manual payment recorded',
+            },
+          });
+
+          const persisted = confirmRes?.payment
+            ? mapApiPaymentToFrontend(confirmRes.payment)
+            : null;
+          if (persisted) {
+            setState((prev) => ({
+              ...prev,
+              payments: [persisted, ...prev.payments.filter((p) => p.id !== persisted.id)],
+            }));
+          }
+          // Refresh student totals and backend reports silently in background
+          refreshData({ silent: true });
+          return persisted;
+        } catch (err) {
+          if (!env.useMockData || !err?.isNetworkError) throw err;
+        }
+      }
+
+      let createdPayment = null;
+      setState((prev) => {
+        const stu = prev.students.find((s) => s.id === formValues.studentId);
+        if (!stu) return prev;
+        createdPayment = feeService.createPaymentPayload(formValues, stu, prev.payments, source);
+        return {
+          ...prev,
+          payments: [createdPayment, ...prev.payments],
+        };
+      });
+      return createdPayment;
+    },
+    [accessToken, state.students, refreshData],
+  );
+
+  const recordAllocatedPayment = useCallback((formValues, source = 'whatsapp_ai', persistedApiPayment = null) => {
     let createdPayment = null;
     setState((prev) => {
       const student = prev.students.find((s) => s.id === formValues.studentId);
@@ -445,12 +498,21 @@ export function CoachingDataProvider({ children }) {
         return prev;
       }
 
-      createdPayment = feeService.createPaymentPayload(
-        formValues,
-        student,
-        prev.payments,
-        source,
-      );
+      if (persistedApiPayment) {
+        createdPayment = {
+          ...mapApiPaymentToFrontend(persistedApiPayment),
+          screenshotUrl: formValues.screenshotUrl || null,
+          screenshotFingerprint: formValues.screenshotFingerprint || null,
+          uploadId: formValues.uploadId || null,
+        };
+      } else {
+        createdPayment = feeService.createPaymentPayload(
+          formValues,
+          student,
+          prev.payments,
+          source,
+        );
+      }
 
       const batchName = prev.batches.find((b) => b.id === student.batchId)?.name || student.batchId;
       const monthSummary = createdPayment.allocations.map((a) => a.monthKey).join(', ');
@@ -465,7 +527,7 @@ export function CoachingDataProvider({ children }) {
 
       return {
         ...prev,
-        payments: [createdPayment, ...prev.payments],
+        payments: [createdPayment, ...prev.payments.filter((p) => p.id !== createdPayment.id)],
         activities: [activityItem, ...prev.activities],
       };
     });
@@ -478,20 +540,18 @@ export function CoachingDataProvider({ children }) {
 
   const updatePaymentStatus = useCallback(
     async (paymentId, nextStatus, note) => {
-      if (
-        nextStatus === 'reversed' &&
-        (accessToken || env.isSupabaseConfigured || !env.useMockData)
-      ) {
+      if (accessToken || env.isSupabaseConfigured || !env.useMockData) {
         try {
-          const reversed = await feeService.reversePaymentWithBackend(
-            paymentId,
-            note || 'Reversed by teacher',
-          );
+          const updated =
+            nextStatus === 'reversed'
+              ? await feeService.reversePaymentWithBackend(paymentId, note || 'Reversed by teacher')
+              : await feeService.updatePaymentStatusWithBackend(paymentId, nextStatus, note);
           setState((prev) => ({
             ...prev,
-            payments: prev.payments.map((p) => (p.id === paymentId ? reversed : p)),
+            payments: prev.payments.map((p) => (p.id === paymentId ? updated : p)),
           }));
-          return;
+          refreshData({ silent: true });
+          return updated;
         } catch (err) {
           if (!env.useMockData || !err?.isNetworkError) throw err;
         }
@@ -509,8 +569,9 @@ export function CoachingDataProvider({ children }) {
             : p,
         ),
       }));
+      return null;
     },
-    [accessToken],
+    [accessToken, refreshData],
   );
 
   const addScreenshotItem = useCallback((item) => {

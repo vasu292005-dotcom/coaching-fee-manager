@@ -9,15 +9,16 @@ import { Modal } from '../common/Modal';
 
 function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRecord }) {
   const first = activeStudents[0];
-  const [form, setForm] = useState(() =>
-    prefill
+  const [form, setForm] = useState(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return prefill
       ? {
           studentId: prefill.studentId || first?.id || '',
           monthKey: prefill.monthKey || '2026-12',
           amount: prefill.pending || 4500,
           mode: 'UPI',
           utr: '',
-          paidDate: '2026-12-12',
+          paidDate: todayIso,
           notes: '',
         }
       : {
@@ -26,11 +27,12 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
           amount: first ? getStudentNetFee(first) : 4500,
           mode: 'UPI',
           utr: '',
-          paidDate: '2026-12-12',
+          paidDate: todayIso,
           notes: '',
-        },
-  );
+        };
+  });
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
   const handleStudentChange = (studentId) => {
     const target = activeStudents.find((s) => s.id === studentId);
@@ -42,7 +44,7 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
     setErrors((prev) => ({ ...prev, studentId: undefined }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const nextErrors = {};
 
@@ -51,15 +53,24 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
     }
     if (!isValidAmount(form.amount)) {
       nextErrors.amount = 'Payment amount must be greater than ₹0.';
+    } else if (
+      prefill?.pending &&
+      form.studentId === prefill.studentId &&
+      form.monthKey === prefill.monthKey &&
+      Number(form.amount) > Number(prefill.pending)
+    ) {
+      nextErrors.amount = `Amount cannot exceed the remaining balance (${formatINR(prefill.pending)}) for ${formatMonthKey(form.monthKey)}.`;
     }
     if (!form.paidDate) {
       nextErrors.paidDate = 'Payment date is required.';
     }
     if (form.mode !== 'Cash') {
       const cleanUtr = form.utr.trim();
-      if (cleanUtr && !isValidUtr(cleanUtr)) {
+      if (!cleanUtr) {
+        nextErrors.utr = `Transaction ID / UTR is required for ${form.mode} payments.`;
+      } else if (!isValidUtr(cleanUtr)) {
         nextErrors.utr = 'UTR / reference must be 4–64 alphanumeric characters.';
-      } else if (cleanUtr && feeService.hasDuplicateUtr(cleanUtr, payments)) {
+      } else if (feeService.hasDuplicateUtr(cleanUtr, payments)) {
         nextErrors.utr = 'Duplicate UTR detected: this transaction reference is already recorded.';
       }
     }
@@ -70,8 +81,17 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
     }
 
     setErrors({});
-    onRecord(form);
-    onClose();
+    setSubmitting(true);
+    try {
+      await onRecord(form);
+      onClose();
+    } catch (err) {
+      setErrors({
+        submit: err?.message || 'Unable to save payment to the database. Please try again.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const fieldClass = (field) =>
@@ -218,10 +238,12 @@ function RecordPaymentContent({ activeStudents, payments, prefill, onClose, onRe
       </div>
 
       <div className="flex justify-end gap-2.5 pt-2">
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" disabled={submitting} onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit">Save Payment</Button>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? 'Saving Payment...' : 'Save Payment'}
+        </Button>
       </div>
     </form>
   );

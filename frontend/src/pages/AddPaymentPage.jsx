@@ -87,6 +87,7 @@ export function AddPaymentPage() {
     settings,
     recordAllocatedPayment,
     addScreenshotItem,
+    refreshData,
   } = useCoachingData();
   const { addToast } = useToast();
 
@@ -454,7 +455,11 @@ export function AddPaymentPage() {
           notes: confirmPayload.notes,
         },
         'whatsapp_ai',
+        backendPayment?.payment || null,
       );
+      if (persistenceMode === 'backend' && refreshData) {
+        refreshData({ silent: true });
+      }
 
       if (result.items.length > 0) {
         const displayPaymentId = backendPayment?.payment?.payment_id || result.paymentId;

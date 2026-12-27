@@ -10,6 +10,7 @@ from app.schemas import (
     PaymentResponse,
     PaymentReverseRequest,
     PaymentStatus,
+    PaymentStatusUpdateRequest,
     ScreenshotAnalysisResponse,
     SignedUrlResponse,
     StudentObligationsResponse,
@@ -121,6 +122,22 @@ async def confirm_payment(
         payload,
         recorded_by=current_teacher.name,
         recorded_by_id=current_teacher.id,
+        access_token=current_teacher.access_token,
+    )
+
+
+@router.patch("/payments/{payment_id}/status", response_model=PaymentResponse)
+async def update_payment_status(
+    payment_id: str,
+    payload: PaymentStatusUpdateRequest,
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> PaymentResponse:
+    return fee_allocation_service.update_payment_status(
+        payment_id=payment_id,
+        next_status=payload.status,
+        note=payload.note,
+        actor_name=current_teacher.name,
+        owner_id=current_teacher.id,
         access_token=current_teacher.access_token,
     )
 

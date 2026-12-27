@@ -468,6 +468,15 @@ def confirm_allocated_payment(
     strictly within `owner_id`'s scope.
     """
     resolved_owner_id = owner_id or recorded_by_id
+    clean_txn_id = (payload.transaction_id or "").strip()
+    if payload.payment_method != "Cash" and len(clean_txn_id) < 4:
+        raise ValidationException(
+            f"Transaction ID / UTR (at least 4 characters) is required for {payload.payment_method} payments."
+        )
+    if payload.payment_method == "Cash" and not clean_txn_id:
+        clean_txn_id = ""
+    txn_display = clean_txn_id or "Cash (N/A)"
+    clean_sender = (payload.sender_name or "").strip() or recorded_by or "Guardian"
 
     clean_screenshot_path = (payload.screenshot_path or "").strip() or None
     if clean_screenshot_path and resolved_owner_id:
@@ -479,21 +488,25 @@ def confirm_allocated_payment(
     settings = get_settings()
     client = get_supabase_user_client(access_token) or get_supabase_client()
     if client is not None and not settings.use_mock_data and resolved_owner_id:
+        today_month = date.today().strftime("%Y-%m")
+        target_up_to = max(
+            "2026-12",
+            today_month,
+            payload.transaction_date.strftime("%Y-%m"),
+            max((a.fee_month for a in (payload.allocations or [])), default=payload.fee_month or "2026-12"),
+        )
         obligations_before = get_student_obligations(
             payload.student_id,
-            up_to_month=max(
-                "2026-12",
-                max((a.fee_month for a in (payload.allocations or [])), default=payload.fee_month or "2026-12"),
-            ),
+            up_to_month=target_up_to,
             reference_payment_date=payload.transaction_date,
             owner_id=resolved_owner_id,
             access_token=access_token,
         )
-        if has_duplicate_transaction_id(
-            payload.transaction_id, owner_id=resolved_owner_id, access_token=access_token
+        if clean_txn_id and has_duplicate_transaction_id(
+            clean_txn_id, owner_id=resolved_owner_id, access_token=access_token
         ):
             raise ConflictError(
-                f"Duplicate Transaction ID '{payload.transaction_id}' already exists.",
+                f"Duplicate Transaction ID '{clean_txn_id}' already exists.",
                 details={"duplicate_transaction_id": True},
             )
 
@@ -576,7 +589,7 @@ def confirm_allocated_payment(
             {
                 "p_student_id": payload.student_id,
                 "p_amount": int(payload.amount),
-                "p_transaction_id": payload.transaction_id.strip(),
+                "p_transaction_id": clean_txn_id or None,
                 "p_payment_date": payload.transaction_date.isoformat(),
                 "p_payment_method": payload.payment_method,
                 "p_screenshot_path": clean_screenshot_path,
@@ -593,14 +606,14 @@ def confirm_allocated_payment(
 
         obligations_after = get_student_obligations(
             payload.student_id,
-            up_to_month=max("2026-12", max(merged.keys())),
+            up_to_month=max(target_up_to, max(merged.keys())),
             reference_payment_date=payload.transaction_date,
             owner_id=resolved_owner_id,
             access_token=access_token,
         )
         stu_row = getattr(
             client.table("students")
-            .select("student_name, class, batch_id, batches(batch_name)")
+            .select("student_name, class, batch_id")
             .eq("id", payload.student_id)
             .eq("owner_id", resolved_owner_id)
             .maybe_single()
@@ -608,7 +621,21 @@ def confirm_allocated_payment(
             "data",
             None,
         ) or {}
-        batch_info = stu_row.get("batches") or {}
+        batch_id_val = str(stu_row.get("batch_id") or "")
+        batch_info = (
+            getattr(
+                client.table("batches")
+                .select("batch_name")
+                .eq("id", batch_id_val)
+                .eq("owner_id", resolved_owner_id)
+                .maybe_single()
+                .execute(),
+                "data",
+                None,
+            )
+            if batch_id_val
+            else None
+        ) or {}
         alloc_responses = [
             AllocationLineResponse(
                 id=f"alloc-{idx + 1}",
@@ -624,15 +651,15 @@ def confirm_allocated_payment(
             0,
         )
         payment_resp = PaymentResponse(
-            id=new_payment_uuid or f"pay-{payload.transaction_id}",
-            payment_id=f"PAY-{new_payment_uuid[:8].upper()}" if new_payment_uuid else payload.transaction_id,
+            id=new_payment_uuid or f"pay-{txn_display}",
+            payment_id=f"PAY-{new_payment_uuid[:8].upper()}" if new_payment_uuid else txn_display,
             student_id=payload.student_id,
             student_name=str(stu_row.get("student_name") or "Student"),
             class_level=str(stu_row.get("class") or "11th"),
-            batch_id=str(stu_row.get("batch_id") or ""),
+            batch_id=batch_id_val,
             batch_name=str(batch_info.get("batch_name") or "Batch"),
             amount=int(payload.amount),
-            transaction_id=payload.transaction_id.strip(),
+            transaction_id=txn_display,
             payment_date=payload.transaction_date,
             fee_month=first_month,
             payment_method=payload.payment_method,
@@ -641,7 +668,7 @@ def confirm_allocated_payment(
             has_screenshot=bool(clean_screenshot_path),
             screenshot_path=clean_screenshot_path,
             allocations=alloc_responses,
-            notes=payload.notes,
+            notes=payload.notes or f"Recorded by {clean_sender}.",
         )
         return PaymentConfirmResponse(
             message="Payment and allocations saved atomically.",
@@ -655,9 +682,9 @@ def confirm_allocated_payment(
         student = _get_student_or_raise(payload.student_id, owner_id=resolved_owner_id)
         owner = student["owner_id"]
 
-        if has_duplicate_transaction_id(payload.transaction_id, owner_id=owner):
+        if clean_txn_id and has_duplicate_transaction_id(clean_txn_id, owner_id=owner):
             raise ConflictError(
-                f"Duplicate Transaction ID '{payload.transaction_id}' already exists. Duplicate transaction IDs are rejected.",
+                f"Duplicate Transaction ID '{clean_txn_id}' already exists. Duplicate transaction IDs are rejected.",
                 details={"duplicate_transaction_id": True},
             )
 
@@ -756,7 +783,7 @@ def confirm_allocated_payment(
             "student_id": student["id"],
             "batch_id": student["batch_id"],
             "amount": int(payload.amount),
-            "transaction_id": payload.transaction_id.strip(),
+            "transaction_id": txn_display,
             "payment_date": payload.transaction_date,
             "fee_month": validated_allocs[0][0]["fee_month"],
             "payment_method": payload.payment_method,
@@ -831,6 +858,161 @@ def confirm_allocated_payment(
         )
 
 
+def _fetch_flat_payment_context(client, owner_id: str, existing: dict) -> tuple[dict, dict, list[AllocationLineResponse]]:
+    stu_id = str(existing.get("student_id") or "")
+    stu = (
+        getattr(
+            client.table("students")
+            .select("student_name, class, batch_id")
+            .eq("id", stu_id)
+            .eq("owner_id", owner_id)
+            .maybe_single()
+            .execute(),
+            "data",
+            None,
+        )
+        if stu_id
+        else None
+    ) or {}
+    batch_id_val = str(stu.get("batch_id") or "")
+    batch = (
+        getattr(
+            client.table("batches")
+            .select("batch_name")
+            .eq("id", batch_id_val)
+            .eq("owner_id", owner_id)
+            .maybe_single()
+            .execute(),
+            "data",
+            None,
+        )
+        if batch_id_val
+        else None
+    ) or {}
+    alloc_rows = (
+        getattr(
+            client.table("payment_allocations")
+            .select("id, fee_due_id, allocated_amount")
+            .eq("owner_id", owner_id)
+            .eq("payment_id", str(existing["id"]))
+            .execute(),
+            "data",
+            None,
+        )
+        or []
+    )
+    due_ids = [str(a["fee_due_id"]) for a in alloc_rows if a.get("fee_due_id")]
+    due_rows = (
+        getattr(
+            client.table("fee_dues")
+            .select("id, fee_month")
+            .eq("owner_id", owner_id)
+            .in_("id", due_ids)
+            .execute(),
+            "data",
+            None,
+        )
+        if due_ids
+        else []
+    ) or []
+    due_month_map = {str(d["id"]): str(d["fee_month"]) for d in due_rows}
+    allocs = [
+        AllocationLineResponse(
+            id=str(a["id"]),
+            fee_due_id=str(a["fee_due_id"]),
+            fee_month=due_month_map.get(str(a["fee_due_id"]), str(existing["payment_date"])[:7]),
+            allocated_amount=int(a["allocated_amount"]),
+        )
+        for a in alloc_rows
+    ]
+    return stu, batch, allocs
+
+
+def update_payment_status(
+    payment_id: str,
+    next_status: str,
+    note: Optional[str],
+    actor_name: str,
+    owner_id: Optional[str] = None,
+    access_token: Optional[str] = None,
+) -> PaymentResponse:
+    if next_status not in {"recorded", "needs_verification", "reconciled"}:
+        raise ValidationException(f"Invalid status transition target: {next_status}.")
+
+    settings = get_settings()
+    client = get_supabase_user_client(access_token) or get_supabase_client()
+    if client is not None and not settings.use_mock_data and owner_id:
+        existing = getattr(
+            client.table("payments")
+            .select("*")
+            .eq("id", payment_id)
+            .eq("owner_id", owner_id)
+            .maybe_single()
+            .execute(),
+            "data",
+            None,
+        )
+        if not existing:
+            raise ForbiddenError("Payment not found or belongs to another teacher.")
+        if existing.get("reconciliation_status") == "reversed":
+            raise ConflictError("Reversed payments cannot be moved back to an active status.")
+
+        client.table("payments").update(
+            {"reconciliation_status": next_status}
+        ).eq("id", payment_id).eq("owner_id", owner_id).execute()
+
+        stu, batch, allocs = _fetch_flat_payment_context(client, owner_id, existing)
+        return PaymentResponse(
+            id=str(existing["id"]),
+            payment_id=f"PAY-{str(existing['id'])[:8].upper()}",
+            student_id=str(existing["student_id"]),
+            student_name=str(stu.get("student_name") or "Student"),
+            class_level=str(stu.get("class") or "11th"),
+            batch_id=str(stu.get("batch_id") or ""),
+            batch_name=str(batch.get("batch_name") or "Batch"),
+            amount=int(existing["amount"]),
+            transaction_id=str(existing.get("transaction_id") or "Cash (N/A)"),
+            payment_date=existing["payment_date"],
+            fee_month=allocs[0].fee_month if allocs else str(existing["payment_date"])[:7],
+            payment_method=existing["payment_method"],
+            recorded_by=actor_name,
+            status=next_status,
+            has_screenshot=bool(existing.get("screenshot_path")),
+            screenshot_path=existing.get("screenshot_path"),
+            correction_reason=existing.get("correction_reason"),
+            allocations=allocs,
+            notes=note or "",
+        )
+
+    with _ALLOCATION_LOCK:
+        target = next(
+            (p for p in mock_store.PAYMENTS if p["id"] == payment_id or p["payment_id"] == payment_id),
+            None,
+        )
+        if not target:
+            raise NotFoundError(f"Payment '{payment_id}' was not found.")
+        if owner_id is not None and target.get("owner_id") != owner_id:
+            raise ForbiddenError("Cross-teacher access denied: payment belongs to another teacher.")
+        if target["status"] == "reversed":
+            raise ConflictError("Reversed payments cannot be moved back to an active status.")
+
+        old_snapshot = {"status": target["status"], "notes": target.get("notes")}
+        target["status"] = next_status
+        if note:
+            target["notes"] = note.strip()
+
+        _record_audit(
+            "payments",
+            target["id"],
+            "UPDATE",
+            actor_name,
+            old_snapshot,
+            {"status": next_status, "note": note},
+            owner_id=target["owner_id"],
+        )
+        return _to_payment_response(target)
+
+
 def reverse_payment(
     payment_id: str,
     reason: str,
@@ -843,7 +1025,7 @@ def reverse_payment(
     if client is not None and not settings.use_mock_data and owner_id:
         existing = getattr(
             client.table("payments")
-            .select("*, students(student_name, class, batch_id, batches(batch_name))")
+            .select("*")
             .eq("id", payment_id)
             .eq("owner_id", owner_id)
             .maybe_single()
@@ -862,8 +1044,7 @@ def reverse_payment(
                 "corrected_by": owner_id,
             }
         ).eq("id", payment_id).eq("owner_id", owner_id).execute()
-        stu = existing.get("students") or {}
-        batch = stu.get("batches") or {}
+        stu, batch, allocs = _fetch_flat_payment_context(client, owner_id, existing)
         return PaymentResponse(
             id=str(existing["id"]),
             payment_id=f"PAY-{str(existing['id'])[:8].upper()}",
@@ -875,7 +1056,7 @@ def reverse_payment(
             amount=int(existing["amount"]),
             transaction_id=str(existing.get("transaction_id") or "Cash (N/A)"),
             payment_date=existing["payment_date"],
-            fee_month=str(existing["payment_date"])[:7],
+            fee_month=allocs[0].fee_month if allocs else str(existing["payment_date"])[:7],
             payment_method=existing["payment_method"],
             recorded_by=actor_name,
             status="reversed",
@@ -883,6 +1064,7 @@ def reverse_payment(
             screenshot_path=existing.get("screenshot_path"),
             correction_reason=reason.strip(),
             corrected_by=actor_name,
+            allocations=allocs,
         )
 
     with _ALLOCATION_LOCK:

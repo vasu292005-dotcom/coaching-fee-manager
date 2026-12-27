@@ -315,15 +315,20 @@ class PaymentConfirmRequest(BaseModel):
     fee_month: Optional[str] = Field(default=None, pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     allocations: Optional[list[AllocationLineRequest]] = None
     amount: int = Field(..., gt=0, le=500000)
-    transaction_id: str = Field(..., min_length=4, max_length=64)
+    transaction_id: Optional[str] = Field(default=None, max_length=64)
     transaction_date: date
-    sender_name: str = Field(..., min_length=2, max_length=120)
+    sender_name: Optional[str] = Field(default=None, max_length=120)
     payment_method: PaymentMethod = "UPI"
     payment_status: ConfirmablePaymentStatus = "needs_verification"
     screenshot_path: Optional[str] = Field(default=None, max_length=300)
     upload_id: Optional[str] = Field(default=None, max_length=80)
     image_sha256: Optional[str] = Field(default=None, max_length=128)
     notes: Optional[str] = Field(default=None, max_length=400)
+
+
+class PaymentStatusUpdateRequest(BaseModel):
+    status: Literal["recorded", "needs_verification", "reconciled"]
+    note: Optional[str] = Field(default=None, max_length=400)
 
 
 class PaymentConfirmResponse(BaseModel):

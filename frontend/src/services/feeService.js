@@ -108,6 +108,8 @@ export const feeService = {
    * Rejects duplicate UTRs, unauthorized roles, or invalid allocations directly from the server.
    */
   async confirmPaymentWithBackend({ accessToken = null, payload }) {
+    const cleanTxn = String(payload.transactionId || '').trim();
+    const isCash = (payload.paymentMethod || 'UPI') === 'Cash';
     return apiClient.post(
       '/api/payments/confirm',
       {
@@ -117,9 +119,9 @@ export const feeService = {
           allocated_amount: Number(a.allocatedAmount),
         })),
         amount: Number(payload.amount),
-        transaction_id: String(payload.transactionId || '').trim(),
+        transaction_id: isCash && !cleanTxn ? null : cleanTxn,
         transaction_date: payload.transactionDate,
-        sender_name: String(payload.senderName || '').trim(),
+        sender_name: String(payload.senderName || '').trim() || null,
         payment_method: payload.paymentMethod || 'UPI',
         payment_status: payload.paymentStatus || 'needs_verification',
         screenshot_path: payload.screenshotPath || null,
@@ -129,6 +131,14 @@ export const feeService = {
       },
       { accessToken },
     );
+  },
+
+  async updatePaymentStatusWithBackend(paymentId, status, note = '') {
+    const res = await apiClient.patch(`/api/payments/${encodeURIComponent(paymentId)}/status`, {
+      status,
+      note: String(note || '').trim() || null,
+    });
+    return mapApiPaymentToFrontend(res);
   },
 
   async reversePaymentWithBackend(paymentId, reason) {

@@ -304,6 +304,83 @@ class FeeAllocationEngineTests(unittest.TestCase):
             ],
         )
 
+    def test_9_partial_cash_payment_and_status_update_persist(self) -> None:
+        get_settings.cache_clear()
+        client = TestClient(app)
+        token = jwt.encode(
+            {
+                "sub": mock_store.MOCK_TEACHER_A_ID,
+                "email": "meera.iyer@apexscholars.in",
+            },
+            os.environ["SUPABASE_JWT_SECRET"],
+            algorithm="HS256",
+        )
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Non-Cash without UTR rejected cleanly
+        bad_upi = client.post(
+            "/api/payments/confirm",
+            headers=headers,
+            json={
+                "student_id": self.example_student_id,
+                "allocations": [{"fee_month": "2026-10", "allocated_amount": 1000}],
+                "amount": 1000,
+                "transaction_id": "",
+                "transaction_date": "2026-12-27",
+                "payment_method": "UPI",
+                "payment_status": "recorded",
+            },
+        )
+        self.assertEqual(bad_upi.status_code, 422)
+
+        # Partial Cash payment without UTR succeeds and persists
+        cash_res = client.post(
+            "/api/payments/confirm",
+            headers=headers,
+            json={
+                "student_id": self.example_student_id,
+                "allocations": [{"fee_month": "2026-10", "allocated_amount": 1000}],
+                "amount": 1000,
+                "transaction_id": None,
+                "transaction_date": "2026-12-27",
+                "payment_method": "Cash",
+                "payment_status": "recorded",
+            },
+        )
+        self.assertEqual(cash_res.status_code, 201)
+        created = cash_res.json()["payment"]
+        self.assertEqual(created["amount"], 1000)
+        self.assertEqual(created["status"], "recorded")
+        self.assertEqual(created["transaction_id"], "Cash (N/A)")
+
+        # Appears on subsequent GET /api/payments (simulating page reload)
+        listed = client.get("/api/payments", headers=headers, params={"student_id": self.example_student_id})
+        self.assertEqual(listed.status_code, 200)
+        self.assertTrue(any(p["id"] == created["id"] and p["amount"] == 1000 for p in listed.json()["items"]))
+
+        # Status transition recorded -> reconciled persists
+        patched = client.patch(
+            f"/api/payments/{created['id']}/status",
+            headers=headers,
+            json={"status": "reconciled", "note": "Cash counted and deposited"},
+        )
+        self.assertEqual(patched.status_code, 200)
+        self.assertEqual(patched.json()["status"], "reconciled")
+
+        # After reversal, moving back to active status is rejected (409)
+        rev = client.post(
+            f"/api/payments/{created['id']}/reverse",
+            headers=headers,
+            json={"reason": "Recorded under wrong student"},
+        )
+        self.assertEqual(rev.status_code, 200)
+        unreverse = client.patch(
+            f"/api/payments/{created['id']}/status",
+            headers=headers,
+            json={"status": "reconciled"},
+        )
+        self.assertEqual(unreverse.status_code, 409)
+
 
 if __name__ == "__main__":
     unittest.main()

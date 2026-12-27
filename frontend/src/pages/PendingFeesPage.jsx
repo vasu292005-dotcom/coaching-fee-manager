@@ -90,23 +90,27 @@ export function PendingFeesPage() {
 
   const historyStudent = historyStudentId ? studentMap.get(historyStudentId) || null : null;
 
-  const handleRecordPayment = (formValues) => {
-    const created = recordPayment(
-      { ...formValues, recordedBy: user?.name || 'Teacher' },
-      'manual',
-    );
-    if (created) {
-      addToast({
-        type: 'success',
-        title: 'Payment recorded',
-        message: `${created.paymentId} for ${formatINR(created.amount)} saved.`,
-      });
-    } else {
+  const handleRecordPayment = async (formValues) => {
+    try {
+      const created = await recordPayment(
+        { ...formValues, recordedBy: user?.name || 'Teacher' },
+        'manual',
+      );
+      if (created) {
+        addToast({
+          type: 'success',
+          title: 'Payment saved',
+          message: `${created.paymentId} for ${formatINR(created.amount)} persisted to your ledger.`,
+        });
+      }
+      return created;
+    } catch (err) {
       addToast({
         type: 'error',
-        title: 'Could not record payment',
-        message: 'Check the entered transaction ID and allocation amounts and try again.',
+        title: 'Could not save payment',
+        message: err?.message || 'Check the entered transaction ID and allocation amounts.',
       });
+      throw err;
     }
   };
 
