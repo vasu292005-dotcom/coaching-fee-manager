@@ -7,14 +7,14 @@ const ROUTE_META = {
   '/': {
     title: 'Coaching Fee Manager — Fee & Batch Workspace',
     description:
-      'Coaching Fee Manager — manage Class 11th & 12th coaching batches, student enrollments, monthly and multi-cycle fee ledgers, pending dues, and WhatsApp UPI receipt verification.',
+      'Coaching Fee Manager — manage coaching batches across all classes, student enrollments, monthly and multi-cycle fee ledgers, pending dues, and WhatsApp UPI receipt verification.',
     robots: 'index, follow',
     canonical: `${SITE_ORIGIN}/`,
   },
   '/login': {
     title: 'Sign In — Coaching Fee Manager',
     description:
-      'Sign in or register as a teacher with passwordless email OTP to manage Class 11th and 12th batches and fee records.',
+      'Sign in or register as a teacher with passwordless email OTP to manage batches across all classes and fee records.',
     robots: 'noindex, nofollow',
     canonical: `${SITE_ORIGIN}/login`,
   },
@@ -28,7 +28,7 @@ const ROUTE_META = {
   '/students': {
     title: 'Students — Coaching Fee Manager',
     description:
-      'Manage Class 11th & 12th student enrollments, guardian contact details, fee cycles, and payment histories.',
+      'Manage student enrollments across all classes, guardian contact details, fee cycles, and payment histories.',
     robots: 'noindex, nofollow',
     canonical: null,
   },

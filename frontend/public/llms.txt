@@ -1,6 +1,6 @@
 # Coaching Fee Manager
 
-> Web workspace for coaching institutes and independent educators to manage Class 11th and 12th (plus custom class-level) batches, student enrollments, flexible fee schedules, monthly ledgers, pending dues, financial reports, and AI-assisted WhatsApp UPI payment receipt verification.
+> Web workspace for coaching institutes and independent educators to manage batches across all classes, student enrollments, flexible fee schedules, monthly ledgers, pending dues, financial reports, and AI-assisted WhatsApp UPI payment receipt verification.
 
 Coaching Fee Manager replaces error-prone spreadsheets and scattered chat receipts with a structured, responsive fee ledger built for independent teachers. Each verified teacher operates in an isolated workspace where student enrollments, batch timings, fee obligations, and payment records stay strictly separated from other accounts.
 
@@ -9,7 +9,7 @@ AI-assisted screenshot extraction helps educators read WhatsApp payment receipts
 ## Core Features
 
 - **Teacher Access**: Passwordless email verification sign-in giving each verified educator a private, isolated workspace.
-- **Student & Batch Management**: Organize Class 11th, Class 12th, and custom class-level cohorts with weekly class schedules, batch capacities, and guardian contact records.
+- **Student & Batch Management**: Organize batches across all classes and custom cohorts with weekly class schedules, batch capacities, and guardian contact records.
 - **Flexible Fee Patterns & Ledgers**: Support monthly, quarterly, half-yearly, and annual billing cycles with full, partial, and multi-month fee allocations.
 - **Pending Dues Tracking**: View unpaid, partially paid, and overdue fee balances calculated from recorded allocations rather than raw transaction counts.
 - **WhatsApp Receipt Verification**: Upload payment screenshots for server-side AI extraction of student and UPI receipt details, duplicate transaction and screenshot detection, candidate student matching, and manual confirmation.

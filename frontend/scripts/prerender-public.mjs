@@ -27,7 +27,7 @@ const PUBLIC_ROUTES = [
     heading: 'Privacy Policy & Third-Party SDK Audit',
     paragraphs: [
       'Coaching Fee Manager collects only the information strictly necessary to operate a coaching fee ledger: teacher email and optional display name for OTP login, batch schedules, student academic identifier/name/class, guardian contact details, and fee payment records.',
-      'Because Class 11th & 12th students are typically minors (under 18), enrollment forms require teachers to confirm verifiable parent or legal guardian consent before saving student details. Student personal mobile numbers, home addresses, and government ID numbers are intentionally not collected.',
+      'When students are minors (under 18), enrollment forms require teachers to confirm verifiable parent or legal guardian consent before saving student details. Student personal mobile numbers, home addresses, and government ID numbers are intentionally not collected.',
       'Uploaded WhatsApp UPI screenshots are stored in private storage scoped strictly to the owning teacher account. AI extraction runs server-side only upon explicit teacher action and never auto-confirms payments.',
       'Zero advertising trackers, analytics pixels, or session-replay SDKs are used.',
     ],

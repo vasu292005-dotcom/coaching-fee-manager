@@ -1,7 +1,7 @@
 {
   "name": "Coaching Fee Manager",
   "short_name": "Fee Manager",
-  "description": "Manage Class 11th & 12th coaching batches, student enrollments, flexible fee ledgers, pending dues, and WhatsApp UPI receipt verification.",
+  "description": "Manage coaching batches across all classes, student enrollments, flexible fee ledgers, pending dues, and WhatsApp UPI receipt verification.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

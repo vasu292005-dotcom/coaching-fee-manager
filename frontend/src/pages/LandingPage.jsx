@@ -23,9 +23,9 @@ const FEATURES = [
   },
   {
     icon: CalendarClock,
-    title: 'Class 11th & 12th Batch Scheduling',
+    title: 'Flexible Batch Scheduling',
     description:
-      'Organize Class 11th, Class 12th, and custom class-level batches with weekly class days, start/end timings, fee plans, and seat capacities.',
+      'Organize batches across all classes and custom levels with weekly class days, start/end timings, fee plans, and seat capacities.',
   },
   {
     icon: CreditCard,
@@ -116,7 +116,7 @@ export function LandingPage() {
           <div className="max-w-3xl space-y-6">
             <p className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-              Built for Class 11th &amp; 12th Coaching Institutes
+              Built for Coaching Institutes &amp; Tutors of All Classes
             </p>
 
             <h1 className="text-3xl sm:text-5xl font-bold font-display text-[#111214] tracking-[-0.03em] leading-[1.1]">
@@ -124,8 +124,8 @@ export function LandingPage() {
             </h1>
 
             <p className="text-base sm:text-lg text-stone-700 leading-relaxed max-w-2xl">
-              Coaching Fee Manager helps educators manage student enrollments, Class 11th and 12th
-              batches, monthly and multi-cycle fee ledgers, pending dues, and WhatsApp UPI payment
+              Coaching Fee Manager helps educators manage student enrollments, batches across all
+              classes, monthly and multi-cycle fee ledgers, pending dues, and WhatsApp UPI payment
               receipt verification inside a private, teacher-isolated workspace.
             </p>
 
@@ -161,8 +161,8 @@ export function LandingPage() {
                 Everything needed to run a coaching fee ledger
               </h2>
               <p className="text-sm sm:text-base text-stone-600 leading-relaxed">
-                Designed around the daily workflows of independent tutors and senior-secondary
-                coaching centres handling recurring fee installments.
+                Designed around the daily workflows of independent tutors and coaching centres
+                handling recurring fee installments across all classes.
               </p>
             </div>
 
