@@ -3,7 +3,11 @@ import re
 import secrets
 from typing import Optional
 from app.config import get_settings
-from app.database import get_supabase_client, get_supabase_user_client
+from app.database import (
+    get_supabase_auth_client,
+    get_supabase_client,
+    get_supabase_user_client,
+)
 from app.exceptions import (
     AppException,
     ConflictError,
@@ -650,25 +654,59 @@ def get_public_batch_by_token(token: str) -> PublicBatchInviteResponse:
     clean_token = _require_clean_invite_token(token)
     settings = get_settings()
     if not settings.use_mock_data:
-        client = get_supabase_client()
-        if client is None or not settings.supabase_service_role_key:
+        rpc_client = get_supabase_auth_client() or get_supabase_client()
+        if rpc_client is None:
             raise AppException(
-                "Batch invite links require server-side database configuration (SUPABASE_SERVICE_ROLE_KEY).",
+                "Batch invite links require Supabase configuration on the server.",
                 status_code=503,
                 code="INVITE_SERVICE_UNAVAILABLE",
             )
-        batch_row = getattr(
-            client.table("batches")
-            .select(
-                "id, owner_id, batch_code, batch_name, class, stream, subjects, days, start_time, end_time, "
-                "monthly_fee, fee_pattern, capacity, room, is_active, invite_enabled"
+        # Prefer the strict SECURITY DEFINER RPC (works without granting table access to anon)
+        try:
+            rpc_res = rpc_client.rpc("get_batch_invite_preview", {"p_token": clean_token}).execute()
+            rpc_data = getattr(rpc_res, "data", None)
+            if rpc_data is None:
+                raise NotFoundError(
+                    "This batch registration link is invalid or has been disabled by the teacher."
+                )
+            if isinstance(rpc_data, dict):
+                return PublicBatchInviteResponse(**rpc_data)
+        except NotFoundError:
+            raise
+        except Exception as rpc_exc:
+            rpc_code = str(getattr(rpc_exc, "code", "") or "")
+            if rpc_code not in {"PGRST202", "42883"}:
+                raise
+
+        # Fallback: direct service_role query if RPC migration 011 isn't installed yet
+        client = get_supabase_client()
+        if client is None:
+            raise AppException(
+                "Run migration 011_batch_invite_links.sql in Supabase SQL Editor to enable student invite links.",
+                status_code=503,
+                code="DATABASE_SCHEMA_OUTDATED",
             )
-            .eq("invite_token", clean_token)
-            .maybe_single()
-            .execute(),
-            "data",
-            None,
-        )
+        try:
+            batch_row = getattr(
+                client.table("batches")
+                .select(
+                    "id, owner_id, batch_code, batch_name, class, stream, subjects, days, start_time, end_time, "
+                    "monthly_fee, fee_pattern, capacity, room, is_active, invite_enabled"
+                )
+                .eq("invite_token", clean_token)
+                .maybe_single()
+                .execute(),
+                "data",
+                None,
+            )
+        except Exception as exc:
+            if str(getattr(exc, "code", "") or "") == "42501":
+                raise AppException(
+                    "Run migration 011_batch_invite_links.sql in Supabase SQL Editor to enable student registration links without login.",
+                    status_code=503,
+                    code="DATABASE_SCHEMA_OUTDATED",
+                ) from exc
+            raise
         if not batch_row or not batch_row.get("is_active", True) or not batch_row.get("invite_enabled", True):
             raise NotFoundError("This batch registration link is invalid or has been disabled by the teacher.")
 
@@ -753,24 +791,72 @@ def register_student_via_invite(
 
     settings = get_settings()
     if not settings.use_mock_data:
-        client = get_supabase_client()
-        if client is None or not settings.supabase_service_role_key:
+        rpc_client = get_supabase_auth_client() or get_supabase_client()
+        if rpc_client is None:
             raise AppException(
-                "Batch invite registration requires server-side database configuration (SUPABASE_SERVICE_ROLE_KEY).",
+                "Batch invite registration requires Supabase configuration on the server.",
                 status_code=503,
                 code="INVITE_SERVICE_UNAVAILABLE",
             )
-        batch_row = getattr(
-            client.table("batches")
-            .select(
-                "id, owner_id, batch_code, batch_name, class, days, monthly_fee, fee_pattern, capacity, is_active, invite_enabled"
+        # Prefer the strict SECURITY DEFINER RPC (row-locks batch capacity & enforces isolation)
+        try:
+            rpc_res = rpc_client.rpc(
+                "register_student_by_invite",
+                {
+                    "p_token": clean_token,
+                    "p_full_name": payload.full_name.strip(),
+                    "p_class_level": (payload.class_level or "").strip() or None,
+                    "p_parent_name": payload.parent_name.strip(),
+                    "p_parent_phone": payload.parent_phone.strip(),
+                    "p_joining_date": joining.isoformat(),
+                    "p_guardian_consent": bool(payload.guardian_consent),
+                },
+            ).execute()
+            rpc_data = getattr(rpc_res, "data", None)
+            if isinstance(rpc_data, dict):
+                return PublicStudentRegisterResponse(**rpc_data)
+        except Exception as rpc_exc:
+            rpc_code = str(getattr(rpc_exc, "code", "") or "")
+            rpc_msg = str(getattr(rpc_exc, "message", "") or "").strip()
+            if rpc_code == "P0002":
+                raise NotFoundError(
+                    rpc_msg or "This batch registration link is invalid or has been disabled by the teacher."
+                ) from rpc_exc
+            if rpc_code == "23505":
+                raise ConflictError(rpc_msg or "Unable to register for this batch.") from rpc_exc
+            if rpc_code == "22023":
+                raise ValidationException(rpc_msg or "Invalid registration details.") from rpc_exc
+            if rpc_code not in {"PGRST202", "42883"}:
+                raise
+
+        # Fallback: direct service_role query if RPC migration 011 isn't installed yet
+        client = get_supabase_client()
+        if client is None:
+            raise AppException(
+                "Run migration 011_batch_invite_links.sql in Supabase SQL Editor to enable student registration links.",
+                status_code=503,
+                code="DATABASE_SCHEMA_OUTDATED",
             )
-            .eq("invite_token", clean_token)
-            .maybe_single()
-            .execute(),
-            "data",
-            None,
-        )
+        try:
+            batch_row = getattr(
+                client.table("batches")
+                .select(
+                    "id, owner_id, batch_code, batch_name, class, days, monthly_fee, fee_pattern, capacity, is_active, invite_enabled"
+                )
+                .eq("invite_token", clean_token)
+                .maybe_single()
+                .execute(),
+                "data",
+                None,
+            )
+        except Exception as exc:
+            if str(getattr(exc, "code", "") or "") == "42501":
+                raise AppException(
+                    "Run migration 011_batch_invite_links.sql in Supabase SQL Editor to enable student registration links without login.",
+                    status_code=503,
+                    code="DATABASE_SCHEMA_OUTDATED",
+                ) from exc
+            raise
         if not batch_row or not batch_row.get("is_active", True) or not batch_row.get("invite_enabled", True):
             raise NotFoundError("This batch registration link is invalid or has been disabled by the teacher.")
 
