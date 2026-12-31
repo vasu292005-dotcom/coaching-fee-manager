@@ -15,6 +15,25 @@ import { getFeePatternMeta } from '../../utils/feeCalculator';
 import { Button } from '../common/Button';
 import { Modal } from '../common/Modal';
 
+const PUBLIC_PRODUCTION_ORIGIN = 'https://coaching-fee-manager.vercel.app';
+
+function resolvePublicInviteOrigin() {
+  const configured = String(import.meta.env.VITE_PUBLIC_SITE_URL || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (configured) return configured;
+  if (typeof window === 'undefined') return PUBLIC_PRODUCTION_ORIGIN;
+  const { origin, hostname } = window.location;
+  // Avoid sharing Vercel preview URLs (which trigger "Log in to Vercel" for students)
+  if (
+    hostname.endsWith('.vercel.app') &&
+    hostname !== 'coaching-fee-manager.vercel.app'
+  ) {
+    return PUBLIC_PRODUCTION_ORIGIN;
+  }
+  return origin;
+}
+
 export function BatchInviteModal({ batch, isOpen, onClose, onInviteUpdated, onToast }) {
   const [inviteState, setInviteState] = useState({ batchId: null, data: null, error: '' });
   const [saving, setSaving] = useState(false);
@@ -55,7 +74,7 @@ export function BatchInviteModal({ batch, isOpen, onClose, onInviteUpdated, onTo
   const loading = Boolean(isOpen && !isCurrentBatch);
   const error = actionError || (isCurrentBatch ? inviteState.error : '');
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = resolvePublicInviteOrigin();
   const inviteUrl = invite?.invite_path ? `${origin}${invite.invite_path}` : '';
   const timeRange = `${formatTime12h(batch.startTime)} – ${formatTime12h(batch.endTime)}`;
   const feeSuffix = getFeePatternMeta(batch.feePattern).shortSuffix;
