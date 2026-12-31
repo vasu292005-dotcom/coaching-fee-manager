@@ -162,7 +162,9 @@ class BatchListResponse(BaseModel):
 
 class BatchInviteResponse(BaseModel):
     batch_id: str
+    batch_code: str = ""
     batch_name: str
+    centre_name: str = "Coaching Fee Manager"
     invite_token: str
     invite_enabled: bool = True
     invite_path: str
@@ -175,6 +177,7 @@ class BatchInviteUpdateRequest(BaseModel):
 class PublicBatchInviteResponse(BaseModel):
     """Minimal, non-sensitive batch preview exposed to students opening /join/:token."""
 
+    batch_code: str = ""
     batch_name: str
     class_level: ClassLevel
     stream: str = "Science"
@@ -222,6 +225,7 @@ class PublicStudentRegisterResponse(BaseModel):
     student_code: str
     full_name: str
     class_level: ClassLevel
+    batch_code: str = ""
     batch_name: str
     centre_name: str
     joining_date: date

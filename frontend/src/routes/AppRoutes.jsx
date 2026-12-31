@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { LoadingState } from '../components/common/LoadingState';
 import { AppLayout } from '../components/layout/AppLayout';
 import { useDocumentMeta } from '../hooks/useDocumentMeta';
@@ -56,6 +56,17 @@ function RouteSuspenseFallback() {
 
 export function AppRoutes() {
   useDocumentMeta();
+  const location = useLocation();
+  const joinToken = new URLSearchParams(location.search).get('join');
+
+  // Support `/?join=<token>` directly on the root route so Vercel never returns a 404.
+  if (joinToken && joinToken.trim()) {
+    return (
+      <Suspense fallback={<RouteSuspenseFallback />}>
+        <JoinBatchPage tokenOverride={joinToken.trim()} />
+      </Suspense>
+    );
+  }
 
   return (
     <Suspense fallback={<RouteSuspenseFallback />}>

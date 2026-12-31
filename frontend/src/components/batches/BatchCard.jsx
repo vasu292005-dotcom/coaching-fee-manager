@@ -35,15 +35,39 @@ export function BatchCard({
   const activeDays = new Set((batch.daysOfClasses || []).map((d) => d.toLowerCase()));
   const timeRange = `${formatTime12h(batch.startTime)} – ${formatTime12h(batch.endTime)}`;
 
+  const handleCardKeyDown = (e) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onViewStudents(batch);
+    }
+  };
+
   return (
-    <Card interactive className="flex flex-col justify-between gap-4">
+    <Card
+      interactive
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${batch.name} (${batch.batchCode || batch.id.toUpperCase()})`}
+      onClick={() => onViewStudents(batch)}
+      onKeyDown={handleCardKeyDown}
+      className="flex flex-col justify-between gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111214]"
+    >
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#111214] text-white tracking-wide">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShareInvite?.(batch);
+                }}
+                title="Share batch invite card with code"
+                className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#111214] text-white tracking-wide hover:bg-emerald-700 transition-colors cursor-pointer"
+              >
                 {batch.batchCode || batch.id.toUpperCase()}
-              </span>
+              </button>
               <Badge variant={batch.classLevel} showDot={false} />
             </div>
             <h3 className="text-base font-bold font-display text-[#111214] mt-2.5 truncate">
@@ -53,7 +77,10 @@ export function BatchCard({
           </div>
 
           {canManage && (
-            <div className="flex items-center gap-1 shrink-0">
+            <div
+              className="flex items-center gap-1 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
               <Button
                 variant="ghost"
                 size="xs"
@@ -66,7 +93,6 @@ export function BatchCard({
               <Button
                 variant="ghost"
                 size="xs"
-                disabled={!canDelete}
                 onClick={() => onDelete(batch)}
                 aria-label={
                   canDelete
@@ -78,7 +104,11 @@ export function BatchCard({
                     ? 'Delete empty batch'
                     : `Cannot delete: ${assignedStudentsCount} student(s) assigned`
                 }
-                className={canDelete ? 'text-rose-700 hover:bg-rose-50 hover:text-rose-800' : ''}
+                className={
+                  canDelete
+                    ? 'text-rose-700 hover:bg-rose-50 hover:text-rose-800'
+                    : 'text-stone-400 hover:bg-amber-50 hover:text-amber-700'
+                }
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </Button>
@@ -162,7 +192,10 @@ export function BatchCard({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Button
             variant="secondary"
             size="sm"

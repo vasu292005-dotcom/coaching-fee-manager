@@ -96,11 +96,25 @@ class BatchInvitesTests(unittest.TestCase):
         self.assertEqual(preview_res.status_code, 200, preview_res.text)
         preview = preview_res.json()
         self.assertEqual(preview["batch_name"], "Morning Physics")
+        self.assertTrue(preview["batch_code"])
         self.assertEqual(preview["monthly_fee"], 2500)
         self.assertEqual(preview["seats_remaining"], 1)
         self.assertNotIn("owner_id", preview)
         self.assertNotIn("email", preview)
         self.assertNotIn("students", preview)
+
+        # Invite link uses root query param (/?join=...) to guarantee HTTP 200 on Vercel
+        inv_res = self.client.get(f"/api/batches/{batch_id}/invite", headers=self.teacher_a_headers)
+        self.assertEqual(inv_res.status_code, 200)
+        self.assertEqual(inv_res.json()["invite_path"], f"/?join={token}")
+        self.assertTrue(inv_res.json()["batch_code"])
+
+        # Invite banner SVG includes invitation text and batch code
+        svg_res = self.client.get(f"/api/public/batches/{token}/invite-card.svg")
+        self.assertEqual(svg_res.status_code, 200)
+        self.assertIn("image/svg+xml", svg_res.headers.get("content-type", ""))
+        self.assertIn(preview["batch_code"], svg_res.text)
+        self.assertIn("is inviting you to join", svg_res.text)
 
         # Missing guardian consent is rejected cleanly (422)
         bad_consent = self.client.post(

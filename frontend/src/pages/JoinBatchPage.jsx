@@ -1,28 +1,22 @@
-import {
-  AlertCircle,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  MapPin,
-  ShieldCheck,
-  Users,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { BatchInvitePhotoCard } from '../components/batches/BatchInvitePhotoCard';
 import { AppLogo } from '../components/common/AppLogo';
 import { Button } from '../components/common/Button';
-import { batchService, formatTime12h } from '../services/batchService';
+import { batchService } from '../services/batchService';
 import { formatINR } from '../utils/currency';
 import { getFeePatternMeta } from '../utils/feeCalculator';
 import { isValidPhone } from '../utils/validators';
 
 /**
- * Isolated public student self-registration page (`/join/:token`).
- * Students can ONLY view this batch's summary and submit their own enrollment form —
- * no login prompt, no sidebar, no access to dashboards, payments, or other students.
+ * Isolated public student self-registration page (`/?join=<token>` and `/join/:token`).
+ * Students can ONLY view this invitation photo card and submit their own enrollment form —
+ * no login required, no sidebar, no access to dashboards, payments, or other students.
  */
-export function JoinBatchPage() {
-  const { token } = useParams();
+export function JoinBatchPage({ tokenOverride = null }) {
+  const params = useParams();
+  const token = tokenOverride || params.token || '';
 
   const [batch, setBatch] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -43,14 +37,13 @@ export function JoinBatchPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setLoadError('');
-
     batchService
       .fetchPublicBatchInvite(token)
       .then((data) => {
         if (!active) return;
         setBatch(data);
+        setLoadError('');
+        setLoading(false);
         setForm((prev) => ({
           ...prev,
           classLevel: prev.classLevel || data.class_level || '',
@@ -61,9 +54,7 @@ export function JoinBatchPage() {
         setLoadError(
           err?.message || 'This registration link is invalid or has been disabled by the teacher.',
         );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        setLoading(false);
       });
 
     return () => {
@@ -111,11 +102,6 @@ export function JoinBatchPage() {
     }
   };
 
-  const feeMeta = getFeePatternMeta(batch?.fee_pattern || 'monthly');
-  const timeRange = batch
-    ? `${formatTime12h(batch.start_time)} – ${formatTime12h(batch.end_time)}`
-    : '';
-
   return (
     <div className="min-h-screen bg-[#f7f7f5] text-[#111214] py-8 px-4 sm:px-6 flex flex-col items-center">
       <div className="w-full max-w-lg space-y-5">
@@ -125,14 +111,14 @@ export function JoinBatchPage() {
             <p className="text-sm font-bold font-display text-[#111214] leading-tight">
               {batch?.centre_name || 'Coaching Fee Manager'}
             </p>
-            <p className="text-[11px] text-stone-500">Student Batch Registration</p>
+            <p className="text-[11px] text-stone-500">Official Student Batch Registration</p>
           </div>
         </div>
 
         {loading && (
           <div className="rounded-2xl bg-white border border-[#e6e5e0] p-8 text-center shadow-xs space-y-2">
             <div className="w-6 h-6 mx-auto border-2 border-[#111214] border-t-transparent rounded-full animate-spin" />
-            <p className="text-xs text-stone-600">Loading batch details...</p>
+            <p className="text-xs text-stone-600">Loading batch invitation...</p>
           </div>
         )}
 
@@ -164,6 +150,12 @@ export function JoinBatchPage() {
             </div>
 
             <dl className="rounded-xl bg-[#fafaf8] border border-[#e6e5e0] p-4 text-left text-xs space-y-2">
+              {confirmation.batch_code && (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-stone-500">Batch Code</dt>
+                  <dd className="font-mono font-bold text-[#111214]">{confirmation.batch_code}</dd>
+                </div>
+              )}
               <div className="flex justify-between gap-2">
                 <dt className="text-stone-500">Student Code</dt>
                 <dd className="font-mono font-semibold text-[#111214]">{confirmation.student_code}</dd>
@@ -188,58 +180,41 @@ export function JoinBatchPage() {
             </dl>
 
             <p className="text-[11px] text-stone-500">
-              Save your student code for reference. You may safely close this page now.
+              Save your student code and batch code for reference. You may safely close this page now.
             </p>
           </div>
         )}
 
         {!loading && !loadError && batch && !confirmation && (
-          <div className="rounded-2xl bg-white border border-[#e6e5e0] shadow-xs overflow-hidden">
-            <div className="p-5 sm:p-6 bg-[#111214] text-white space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="inline-block px-2 py-0.5 rounded-md bg-white/15 text-[11px] font-medium">
-                    Class {batch.class_level}
-                  </span>
-                  <h1 className="text-xl font-bold font-display mt-2 truncate">
-                    {batch.batch_name}
-                  </h1>
-                  <p className="text-xs text-stone-300">{batch.stream}</p>
-                </div>
-                <div className="text-right shrink-0">
-                  <p className="text-lg font-bold tabular-nums">{formatINR(batch.monthly_fee)}</p>
-                  <p className="text-[11px] text-stone-300">{feeMeta.label}</p>
-                </div>
-              </div>
+          <div className="space-y-4">
+            {/* Official Invitation Banner Photo showing Teacher/Institute & Batch Code */}
+            <BatchInvitePhotoCard
+              centreName={batch.centre_name}
+              batchName={batch.batch_name}
+              batchCode={batch.batch_code}
+              classLevel={batch.class_level}
+              stream={batch.stream}
+              daysOfClasses={batch.days_of_classes}
+              startTime={batch.start_time}
+              endTime={batch.end_time}
+              room={batch.room}
+              monthlyFee={batch.monthly_fee}
+              feePattern={batch.fee_pattern}
+              seatsRemaining={batch.seats_remaining}
+              isFull={batch.is_full}
+            />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-white/15 text-[11px] text-stone-200">
-                <p className="flex items-center gap-1.5">
-                  <CalendarClock className="w-3.5 h-3.5 text-stone-400 shrink-0" aria-hidden="true" />
-                  <span>{(batch.days_of_classes || []).join(', ') || 'Schedule TBD'}</span>
-                </p>
-                <p className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-stone-400 shrink-0" aria-hidden="true" />
-                  <span>{timeRange}</span>
-                </p>
-                <p className="flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-stone-400 shrink-0" aria-hidden="true" />
-                  <span>{batch.room}</span>
-                </p>
-                <p className="flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-stone-400 shrink-0" aria-hidden="true" />
-                  <span>
-                    {batch.is_full
-                      ? 'Batch is currently full'
-                      : `${batch.seats_remaining} seat(s) open`}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4" noValidate>
+            <form
+              onSubmit={handleSubmit}
+              className="rounded-2xl bg-white border border-[#e6e5e0] shadow-xs p-5 sm:p-6 space-y-4"
+              noValidate
+            >
               <div className="flex items-center gap-2 text-xs text-stone-600">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-                <span>Fill in your details below to join this batch. No account needed.</span>
+                <span>
+                  Fill in your details below to join <strong>{batch.batch_name}</strong>. No login
+                  or account needed.
+                </span>
               </div>
 
               {batch.is_full && (
@@ -363,7 +338,7 @@ export function JoinBatchPage() {
                   }`}
                 />
                 <p className="text-[11px] text-stone-500">
-                  Used strictly for fee reminders from your teacher.
+                  Used strictly for fee communication from your teacher.
                 </p>
                 {errors.parentPhone && (
                   <p className="text-[11px] text-rose-700">{errors.parentPhone}</p>
@@ -381,7 +356,7 @@ export function JoinBatchPage() {
                 />
                 <span className="text-xs text-stone-700 leading-relaxed">
                   I confirm that parent/guardian permission has been given to share these details for
-                  enrollment and fee reminders in <strong>{batch.batch_name}</strong>.
+                  enrollment in <strong>{batch.batch_name}</strong> ({batch.batch_code}).
                 </span>
               </label>
               {errors.guardianConsent && (

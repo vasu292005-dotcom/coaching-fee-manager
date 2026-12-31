@@ -136,21 +136,23 @@ function syncCanonical(href) {
 }
 
 export function useDocumentMeta() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   useEffect(() => {
     const cleanPath = pathname.replace(/\/+$/, '') || '/';
-    const meta = cleanPath.startsWith('/join/')
-      ? {
-          title: 'Join Batch — Coaching Fee Manager',
-          description: 'Student registration form for a coaching batch.',
-          robots: 'noindex, nofollow',
-          canonical: null,
-        }
-      : ROUTE_META[cleanPath] || NOT_FOUND_META;
+    const hasJoinQuery = Boolean(new URLSearchParams(search).get('join'));
+    const meta =
+      hasJoinQuery || cleanPath.startsWith('/join/')
+        ? {
+            title: 'Batch Invitation — Join Batch',
+            description: 'Student registration form for a coaching batch.',
+            robots: 'noindex, nofollow',
+            canonical: null,
+          }
+        : ROUTE_META[cleanPath] || NOT_FOUND_META;
     document.title = meta.title;
     upsertMeta('description', meta.description);
     upsertMeta('robots', meta.robots);
     syncCanonical(meta.canonical);
-  }, [pathname]);
+  }, [pathname, search]);
 }

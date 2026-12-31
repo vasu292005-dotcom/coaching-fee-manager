@@ -383,13 +383,23 @@ def delete_batch(
     return {"deleted": True, "batch_id": batch_id}
 
 
-def _to_invite_response(batch_id: str, batch_name: str, token: str, enabled: bool) -> BatchInviteResponse:
+def _to_invite_response(
+    batch_id: str,
+    batch_name: str,
+    token: str,
+    enabled: bool,
+    *,
+    batch_code: str = "",
+    centre_name: str = "Coaching Fee Manager",
+) -> BatchInviteResponse:
     return BatchInviteResponse(
         batch_id=batch_id,
+        batch_code=batch_code or batch_id.upper(),
         batch_name=batch_name,
+        centre_name=centre_name,
         invite_token=token,
         invite_enabled=enabled,
-        invite_path=f"/join/{token}",
+        invite_path=f"/?join={token}",
     )
 
 
@@ -431,7 +441,15 @@ def get_batch_invite(
                     "invite_updated_at": datetime.now(timezone.utc).isoformat(),
                 }
             ).eq("id", batch_id).eq("owner_id", owner_id).execute()
-        return _to_invite_response(str(row["id"]), str(row.get("batch_name") or ""), token, enabled)
+        centre_name = _resolve_centre_name_for_owner(owner_id, client=client)
+        return _to_invite_response(
+            str(row["id"]),
+            str(row.get("batch_name") or ""),
+            token,
+            enabled,
+            batch_code=str(row.get("batch_code") or "").strip().upper(),
+            centre_name=centre_name,
+        )
 
     batch = mock_store.BATCHES.get(batch_id)
     if not batch:
@@ -446,6 +464,8 @@ def get_batch_invite(
         batch["name"],
         batch["invite_token"],
         bool(batch.get("invite_enabled", True)),
+        batch_code=str(batch.get("code") or batch["id"]).upper(),
+        centre_name=_resolve_centre_name_for_owner(owner_id, client=None),
     )
 
 
@@ -483,7 +503,15 @@ def regenerate_batch_invite(
                 "invite_updated_at": datetime.now(timezone.utc).isoformat(),
             }
         ).eq("id", batch_id).eq("owner_id", owner_id).execute()
-        return _to_invite_response(str(row["id"]), str(row.get("batch_name") or ""), new_token, enabled)
+        centre_name = _resolve_centre_name_for_owner(owner_id, client=client)
+        return _to_invite_response(
+            str(row["id"]),
+            str(row.get("batch_name") or ""),
+            new_token,
+            enabled,
+            batch_code=str(row.get("batch_code") or "").strip().upper(),
+            centre_name=centre_name,
+        )
 
     batch = mock_store.BATCHES.get(batch_id)
     if not batch:
@@ -496,6 +524,8 @@ def regenerate_batch_invite(
         batch["name"],
         new_token,
         bool(batch.get("invite_enabled", True)),
+        batch_code=str(batch.get("code") or batch["id"]).upper(),
+        centre_name=_resolve_centre_name_for_owner(owner_id, client=None),
     )
 
 
@@ -534,7 +564,15 @@ def update_batch_invite(
                 "invite_updated_at": datetime.now(timezone.utc).isoformat(),
             }
         ).eq("id", batch_id).eq("owner_id", owner_id).execute()
-        return _to_invite_response(str(row["id"]), str(row.get("batch_name") or ""), token, bool(invite_enabled))
+        centre_name = _resolve_centre_name_for_owner(owner_id, client=client)
+        return _to_invite_response(
+            str(row["id"]),
+            str(row.get("batch_name") or ""),
+            token,
+            bool(invite_enabled),
+            batch_code=str(row.get("batch_code") or "").strip().upper(),
+            centre_name=centre_name,
+        )
 
     batch = mock_store.BATCHES.get(batch_id)
     if not batch:
@@ -549,6 +587,8 @@ def update_batch_invite(
         batch["name"],
         batch["invite_token"],
         bool(invite_enabled),
+        batch_code=str(batch.get("code") or batch["id"]).upper(),
+        centre_name=_resolve_centre_name_for_owner(owner_id, client=None),
     )
 
 
@@ -620,7 +660,7 @@ def get_public_batch_by_token(token: str) -> PublicBatchInviteResponse:
         batch_row = getattr(
             client.table("batches")
             .select(
-                "id, owner_id, batch_name, class, stream, subjects, days, start_time, end_time, "
+                "id, owner_id, batch_code, batch_name, class, stream, subjects, days, start_time, end_time, "
                 "monthly_fee, fee_pattern, capacity, room, is_active, invite_enabled"
             )
             .eq("invite_token", clean_token)
@@ -649,6 +689,7 @@ def get_public_batch_by_token(token: str) -> PublicBatchInviteResponse:
         capacity = int(batch_row.get("capacity") or 30)
         remaining = max(0, capacity - len(stu_rows))
         return PublicBatchInviteResponse(
+            batch_code=str(batch_row.get("batch_code") or batch_id).strip().upper(),
             batch_name=str(batch_row.get("batch_name") or ""),
             class_level=str(batch_row.get("class") or "11th"),
             stream=str(batch_row.get("stream") or "Science"),
@@ -676,6 +717,7 @@ def get_public_batch_by_token(token: str) -> PublicBatchInviteResponse:
     capacity = int(batch.get("capacity") or 30)
     remaining = max(0, capacity - assigned)
     return PublicBatchInviteResponse(
+        batch_code=str(batch.get("code") or batch["id"]).upper(),
         batch_name=batch["name"],
         class_level=batch["class_level"],
         stream=batch.get("stream") or "Science",
@@ -721,7 +763,7 @@ def register_student_via_invite(
         batch_row = getattr(
             client.table("batches")
             .select(
-                "id, owner_id, batch_name, class, days, monthly_fee, fee_pattern, capacity, is_active, invite_enabled"
+                "id, owner_id, batch_code, batch_name, class, days, monthly_fee, fee_pattern, capacity, is_active, invite_enabled"
             )
             .eq("invite_token", clean_token)
             .maybe_single()
@@ -734,6 +776,7 @@ def register_student_via_invite(
 
         owner_id = str(batch_row["owner_id"])
         batch_id = str(batch_row["id"])
+        batch_code = str(batch_row.get("batch_code") or batch_id).strip().upper()
         batch_name = str(batch_row.get("batch_name") or "")
         batch_class = str(batch_row.get("class") or "11th")
         class_level = (payload.class_level or batch_class).strip()
@@ -795,6 +838,7 @@ def register_student_via_invite(
             student_code=student_code,
             full_name=payload.full_name.strip(),
             class_level=class_level,
+            batch_code=batch_code,
             batch_name=batch_name,
             centre_name=centre_name,
             joining_date=joining,
@@ -867,6 +911,7 @@ def register_student_via_invite(
         student_code=student_code,
         full_name=payload.full_name.strip(),
         class_level=class_level,
+        batch_code=str(batch.get("code") or batch["id"]).upper(),
         batch_name=batch["name"],
         centre_name=centre_name,
         joining_date=joining,

@@ -411,6 +411,7 @@ export function BatchesPage() {
         students={students}
         canManage={canManageBatches}
         onClose={() => setViewingBatchId(null)}
+        onShareInvite={(target) => setSharingBatch(target)}
         onAssignOrMoveStudent={handleAssignOrMoveStudent}
       />
     </div>

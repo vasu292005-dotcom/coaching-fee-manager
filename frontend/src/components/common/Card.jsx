@@ -12,12 +12,14 @@ export function Card({
   padding = 'p-5 sm:p-6',
   variant = 'default',
   interactive = false,
+  ...props
 }) {
   return (
     <div
       className={`rounded-2xl transition-all duration-150 ${CARD_SURFACES[variant] || CARD_SURFACES.default} ${
         interactive ? 'hover:border-[#cfcec7] hover:shadow-[0_8px_24px_-8px_rgba(17,18,20,0.08)]' : ''
       } ${padding} ${className}`}
+      {...props}
     >
       {children}
     </div>
