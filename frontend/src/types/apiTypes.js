@@ -174,6 +174,8 @@ export function mapApiBatchToFrontend(row) {
     timingSummary: buildTimingSummary(days, startTime, endTime),
     status: row.status || 'active',
     studentCount: row.student_count ?? 0,
+    inviteToken: row.invite_token || null,
+    inviteEnabled: row.invite_enabled !== false,
   };
 }
 

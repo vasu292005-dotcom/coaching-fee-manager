@@ -8,6 +8,9 @@ import { ProtectedRoute } from './ProtectedRoute';
 const LandingPage = lazy(() =>
   import('../pages/LandingPage').then((m) => ({ default: m.LandingPage })),
 );
+const JoinBatchPage = lazy(() =>
+  import('../pages/JoinBatchPage').then((m) => ({ default: m.JoinBatchPage })),
+);
 const LoginPage = lazy(() =>
   import('../pages/LoginPage').then((m) => ({ default: m.LoginPage })),
 );
@@ -59,6 +62,7 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/join/:token" element={<JoinBatchPage />} />
         <Route path="/privacy-policy" element={<LegalDocumentPage docType="privacy" />} />
         <Route path="/terms-of-service" element={<LegalDocumentPage docType="terms" />} />
         <Route path="/cookie-policy" element={<LegalDocumentPage docType="cookies" />} />

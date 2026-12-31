@@ -1,8 +1,9 @@
 import { Layers, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { BatchCard } from '../components/batches/BatchCard';
 import { BatchFormModal } from '../components/batches/BatchFormModal';
+import { BatchInviteModal } from '../components/batches/BatchInviteModal';
 import { BatchStudentsDrawer } from '../components/batches/BatchStudentsDrawer';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
@@ -42,8 +43,13 @@ export function BatchesPage() {
   const [classFilter, setClassFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBatch, setEditingBatch] = useState(null);
+  const [sharingBatch, setSharingBatch] = useState(null);
   const [viewingBatchId, setViewingBatchId] = useState(null);
   const [collapsingBatchIds, setCollapsingBatchIds] = useState(() => new Set());
+
+  const handleInviteUpdated = useCallback(() => {
+    // Invite link state is managed directly by the server and modal.
+  }, []);
 
   const effectiveSearch = (search || headerSearch).trim();
   const debouncedSearch = useDebounce(effectiveSearch, 180);
@@ -366,6 +372,7 @@ export function BatchesPage() {
                   leadTeacherName={leadName}
                   canManage={canManageBatches}
                   onViewStudents={(target) => setViewingBatchId(target.id)}
+                  onShareInvite={(target) => setSharingBatch(target)}
                   onEdit={(target) => {
                     setEditingBatch(target);
                     setModalOpen(true);
@@ -388,6 +395,14 @@ export function BatchesPage() {
         batches={batches}
         initialBatch={editingBatch}
         onSave={handleSaveBatch}
+      />
+
+      <BatchInviteModal
+        batch={sharingBatch}
+        isOpen={Boolean(sharingBatch)}
+        onClose={() => setSharingBatch(null)}
+        onInviteUpdated={handleInviteUpdated}
+        onToast={addToast}
       />
 
       <BatchStudentsDrawer

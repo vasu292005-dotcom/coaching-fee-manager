@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, ApiError, getApiBaseUrl } from './apiClient';
 import { deriveClassCodeToken } from '../utils/classLevels';
 import {
   mapApiBatchToFrontend,
@@ -49,6 +49,77 @@ export const batchService = {
 
   async deleteBatchApi(batchId) {
     return apiClient.delete(`/api/batches/${encodeURIComponent(batchId)}`);
+  },
+
+  async getBatchInvite(batchId) {
+    return apiClient.get(`/api/batches/${encodeURIComponent(batchId)}/invite`);
+  },
+
+  async regenerateBatchInvite(batchId) {
+    return apiClient.post(`/api/batches/${encodeURIComponent(batchId)}/invite/regenerate`, {});
+  },
+
+  async updateBatchInvite(batchId, inviteEnabled) {
+    return apiClient.patch(`/api/batches/${encodeURIComponent(batchId)}/invite`, {
+      invite_enabled: Boolean(inviteEnabled),
+    });
+  },
+
+  /**
+   * Public student-only batch preview (explicitly sends NO Authorization header).
+   */
+  async fetchPublicBatchInvite(token) {
+    const base = getApiBaseUrl();
+    const url = `${base}/api/public/batches/${encodeURIComponent(token)}`;
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const msg =
+        payload?.error?.message ||
+        payload?.detail ||
+        'This batch registration link is invalid or has been disabled.';
+      throw new ApiError(msg, { status: response.status, code: payload?.error?.code || 'INVITE_ERROR' });
+    }
+    return payload;
+  },
+
+  /**
+   * Public student self-registration (explicitly sends NO Authorization header).
+   */
+  async registerViaBatchInvite(token, formValues) {
+    const base = getApiBaseUrl();
+    const url = `${base}/api/public/batches/${encodeURIComponent(token)}/register`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        full_name: String(formValues.fullName || '').trim(),
+        class_level: String(formValues.classLevel || '').trim() || null,
+        parent_name: String(formValues.parentName || '').trim(),
+        parent_phone: String(formValues.parentPhone || '').trim(),
+        joining_date: formValues.joiningDate || null,
+        guardian_consent: Boolean(formValues.guardianConsent),
+        website: String(formValues.website || ''),
+      }),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const firstDetail = Array.isArray(payload?.error?.details)
+        ? payload.error.details[0]?.msg
+        : Array.isArray(payload?.detail)
+          ? payload.detail[0]?.msg
+          : null;
+      const msg =
+        firstDetail ||
+        payload?.error?.message ||
+        (typeof payload?.detail === 'string' ? payload.detail : null) ||
+        'Unable to submit registration. Please check your details and try again.';
+      throw new ApiError(msg, { status: response.status, code: payload?.error?.code || 'REGISTER_ERROR' });
+    }
+    return payload;
   },
 
   isDuplicateBatchCode(batchCode, existingBatches, ignoreId = null) {

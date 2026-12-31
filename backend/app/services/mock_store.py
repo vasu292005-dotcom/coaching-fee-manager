@@ -48,6 +48,8 @@ BATCHES = {
         "capacity": 30,
         "room": "Hall A (201)",
         "status": "active",
+        "invite_token": "mock-invite-batch-11a",
+        "invite_enabled": True,
     },
     "batch-11b": {
         "id": "batch-11b",
@@ -64,6 +66,8 @@ BATCHES = {
         "capacity": 25,
         "room": "Room B (202)",
         "status": "active",
+        "invite_token": "mock-invite-batch-11b",
+        "invite_enabled": True,
     },
     "batch-12a": {
         "id": "batch-12a",
@@ -80,6 +84,8 @@ BATCHES = {
         "capacity": 30,
         "room": "Hall A (201)",
         "status": "active",
+        "invite_token": "mock-invite-batch-12a",
+        "invite_enabled": True,
     },
     "batch-12b": {
         "id": "batch-12b",
@@ -96,6 +102,8 @@ BATCHES = {
         "capacity": 25,
         "room": "Room B (202)",
         "status": "active",
+        "invite_token": "mock-invite-batch-12b",
+        "invite_enabled": True,
     },
 }
 

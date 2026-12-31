@@ -151,11 +151,83 @@ class BatchResponse(BaseModel):
     room: str = "Hall A (201)"
     status: StudentStatus = "active"
     student_count: int = 0
+    invite_token: Optional[str] = None
+    invite_enabled: bool = True
 
 
 class BatchListResponse(BaseModel):
     total: int
     items: list[BatchResponse]
+
+
+class BatchInviteResponse(BaseModel):
+    batch_id: str
+    batch_name: str
+    invite_token: str
+    invite_enabled: bool = True
+    invite_path: str
+
+
+class BatchInviteUpdateRequest(BaseModel):
+    invite_enabled: bool
+
+
+class PublicBatchInviteResponse(BaseModel):
+    """Minimal, non-sensitive batch preview exposed to students opening /join/:token."""
+
+    batch_name: str
+    class_level: ClassLevel
+    stream: str = "Science"
+    subjects: list[str] = Field(default_factory=list)
+    days_of_classes: list[str] = Field(default_factory=list)
+    start_time: str = "16:00"
+    end_time: str = "18:00"
+    monthly_fee: int
+    fee_pattern: FeePattern = "monthly"
+    room: str = "Hall A (201)"
+    capacity: int = 30
+    seats_remaining: int = 0
+    is_full: bool = False
+    centre_name: str = "Coaching Fee Manager"
+
+
+class PublicStudentRegisterRequest(BaseModel):
+    """
+    Strictly limited student self-registration payload.
+    Never accepts owner_id, batch_id, monthly_fee, fee_pattern, status, or role.
+    """
+
+    full_name: str = Field(..., min_length=2, max_length=120)
+    class_level: Optional[ClassLevel] = None
+    parent_name: str = Field(..., min_length=2, max_length=120)
+    parent_phone: str = Field(..., min_length=10, max_length=20)
+    joining_date: Optional[date] = None
+    guardian_consent: bool = Field(..., description="Parent/guardian consent confirmation")
+    website: Optional[str] = Field(default="", max_length=120, description="Honeypot spam field")
+
+    @field_validator("parent_phone")
+    @classmethod
+    def check_parent_phone(cls, value: str) -> str:
+        return _validate_indian_phone(value)
+
+    @field_validator("guardian_consent")
+    @classmethod
+    def check_consent(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Parent or guardian consent is required to register.")
+        return value
+
+
+class PublicStudentRegisterResponse(BaseModel):
+    student_code: str
+    full_name: str
+    class_level: ClassLevel
+    batch_name: str
+    centre_name: str
+    joining_date: date
+    monthly_fee: int
+    fee_pattern: FeePattern = "monthly"
+    message: str
 
 
 class PaymentResponse(BaseModel):

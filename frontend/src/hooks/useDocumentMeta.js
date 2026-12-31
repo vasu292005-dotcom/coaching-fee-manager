@@ -140,7 +140,14 @@ export function useDocumentMeta() {
 
   useEffect(() => {
     const cleanPath = pathname.replace(/\/+$/, '') || '/';
-    const meta = ROUTE_META[cleanPath] || NOT_FOUND_META;
+    const meta = cleanPath.startsWith('/join/')
+      ? {
+          title: 'Join Batch — Coaching Fee Manager',
+          description: 'Student registration form for a coaching batch.',
+          robots: 'noindex, nofollow',
+          canonical: null,
+        }
+      : ROUTE_META[cleanPath] || NOT_FOUND_META;
     document.title = meta.title;
     upsertMeta('description', meta.description);
     upsertMeta('robots', meta.robots);

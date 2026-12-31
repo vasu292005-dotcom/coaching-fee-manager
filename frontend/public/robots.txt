@@ -8,6 +8,7 @@ Allow: /data-deletion
 Allow: /sitemap.xml
 Allow: /llms.txt
 Disallow: /api/
+Disallow: /join/
 Disallow: /dashboard
 Disallow: /students
 Disallow: /batches
@@ -26,6 +27,7 @@ Allow: /data-deletion
 Allow: /sitemap.xml
 Allow: /llms.txt
 Disallow: /api/
+Disallow: /join/
 Disallow: /dashboard
 Disallow: /students
 Disallow: /batches
@@ -44,6 +46,7 @@ Allow: /data-deletion
 Allow: /sitemap.xml
 Allow: /llms.txt
 Disallow: /api/
+Disallow: /join/
 Disallow: /dashboard
 Disallow: /students
 Disallow: /batches

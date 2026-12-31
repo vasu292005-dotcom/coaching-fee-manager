@@ -1,4 +1,4 @@
-import { Clock, Edit2, MapPin, Trash2, Users } from 'lucide-react';
+import { Clock, Edit2, MapPin, Share2, Trash2, Users } from 'lucide-react';
 import { formatTime12h } from '../../services/batchService';
 import { formatINR } from '../../utils/currency';
 import { getFeePatternMeta } from '../../utils/feeCalculator';
@@ -25,6 +25,7 @@ export function BatchCard({
   leadTeacherName,
   canManage = true,
   onViewStudents,
+  onShareInvite,
   onEdit,
   onDelete,
 }) {
@@ -161,14 +162,27 @@ export function BatchCard({
           )}
         </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          className="w-full"
-          onClick={() => onViewStudents(batch)}
-        >
-          Manage Students ({assignedStudentsCount})
-        </Button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={() => onViewStudents(batch)}
+          >
+            Students ({assignedStudentsCount})
+          </Button>
+          {canManage && onShareInvite && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full border border-[#e2e1dc] bg-emerald-50/60 text-emerald-900 hover:bg-emerald-50"
+              onClick={() => onShareInvite(batch)}
+            >
+              <Share2 className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+              Share Link
+            </Button>
+          )}
+        </div>
       </div>
     </Card>
   );

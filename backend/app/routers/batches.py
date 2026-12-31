@@ -1,7 +1,15 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from app.auth import AuthenticatedTeacher, get_current_teacher
-from app.schemas import BatchCreate, BatchListResponse, BatchResponse, BatchUpdate, ClassLevel
+from app.schemas import (
+    BatchCreate,
+    BatchInviteResponse,
+    BatchInviteUpdateRequest,
+    BatchListResponse,
+    BatchResponse,
+    BatchUpdate,
+    ClassLevel,
+)
 from app.services import batch_service
 
 router = APIRouter(prefix="/api/batches", tags=["Batches"])
@@ -55,5 +63,43 @@ async def delete_batch(
     return batch_service.delete_batch(
         owner_id=current_teacher.id,
         batch_id=batch_id,
+        access_token=current_teacher.access_token,
+    )
+
+
+@router.get("/{batch_id}/invite", response_model=BatchInviteResponse)
+async def get_batch_invite(
+    batch_id: str,
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> BatchInviteResponse:
+    return batch_service.get_batch_invite(
+        owner_id=current_teacher.id,
+        batch_id=batch_id,
+        access_token=current_teacher.access_token,
+    )
+
+
+@router.post("/{batch_id}/invite/regenerate", response_model=BatchInviteResponse)
+async def regenerate_batch_invite(
+    batch_id: str,
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> BatchInviteResponse:
+    return batch_service.regenerate_batch_invite(
+        owner_id=current_teacher.id,
+        batch_id=batch_id,
+        access_token=current_teacher.access_token,
+    )
+
+
+@router.patch("/{batch_id}/invite", response_model=BatchInviteResponse)
+async def update_batch_invite(
+    batch_id: str,
+    payload: BatchInviteUpdateRequest,
+    current_teacher: AuthenticatedTeacher = Depends(get_current_teacher),
+) -> BatchInviteResponse:
+    return batch_service.update_batch_invite(
+        owner_id=current_teacher.id,
+        batch_id=batch_id,
+        invite_enabled=payload.invite_enabled,
         access_token=current_teacher.access_token,
     )
