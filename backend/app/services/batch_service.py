@@ -810,6 +810,7 @@ def register_student_via_invite(
                     "p_parent_phone": payload.parent_phone.strip(),
                     "p_joining_date": joining.isoformat(),
                     "p_guardian_consent": bool(payload.guardian_consent),
+                    "p_fee_pattern": payload.fee_pattern,
                 },
             ).execute()
             rpc_data = getattr(rpc_res, "data", None)
@@ -867,7 +868,7 @@ def register_student_via_invite(
         batch_class = str(batch_row.get("class") or "11th")
         class_level = (payload.class_level or batch_class).strip()
         monthly_fee = int(batch_row.get("monthly_fee") or 0)
-        fee_pattern = str(batch_row.get("fee_pattern") or "monthly")
+        fee_pattern = payload.fee_pattern or str(batch_row.get("fee_pattern") or "monthly")
         class_days = ", ".join(batch_row.get("days") or []) or "As scheduled"
         capacity = int(batch_row.get("capacity") or 30)
 
@@ -963,7 +964,7 @@ def register_student_via_invite(
     class_level = (payload.class_level or batch["class_level"]).strip()
     student_code = _generate_student_code(class_level, existing_codes)
     monthly_fee = int(batch.get("monthly_fee") or 0)
-    fee_pattern = batch.get("fee_pattern") or "monthly"
+    fee_pattern = payload.fee_pattern or batch.get("fee_pattern") or "monthly"
     class_days = ", ".join(batch.get("days_of_classes") or []) or "As scheduled"
 
     new_record = {

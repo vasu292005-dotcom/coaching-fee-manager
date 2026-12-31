@@ -6,7 +6,7 @@ import { AppLogo } from '../components/common/AppLogo';
 import { Button } from '../components/common/Button';
 import { batchService } from '../services/batchService';
 import { formatINR } from '../utils/currency';
-import { getFeePatternMeta } from '../utils/feeCalculator';
+import { FEE_PATTERNS, getFeePatternMeta } from '../utils/feeCalculator';
 import { isValidPhone } from '../utils/validators';
 
 /**
@@ -27,6 +27,7 @@ export function JoinBatchPage({ tokenOverride = null }) {
     classLevel: '',
     parentName: '',
     parentPhone: '',
+    feePattern: '',
     joiningDate: new Date().toISOString().slice(0, 10),
     guardianConsent: false,
     website: '', // hidden honeypot
@@ -47,6 +48,7 @@ export function JoinBatchPage({ tokenOverride = null }) {
         setForm((prev) => ({
           ...prev,
           classLevel: prev.classLevel || data.class_level || '',
+          feePattern: prev.feePattern || data.fee_pattern || 'monthly',
         }));
       })
       .catch((err) => {
@@ -343,6 +345,48 @@ export function JoinBatchPage({ tokenOverride = null }) {
                 {errors.parentPhone && (
                   <p className="text-[11px] text-rose-700">{errors.parentPhone}</p>
                 )}
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#111214]">
+                  How will you pay fees? *
+                </p>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Fee payment plan">
+                  {FEE_PATTERNS.map((pattern) => {
+                    const selected = (form.feePattern || batch.fee_pattern || 'monthly') === pattern.value;
+                    return (
+                      <button
+                        key={pattern.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setForm((p) => ({ ...p, feePattern: pattern.value }))}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#111214] ${
+                          selected
+                            ? 'bg-[#111214] text-white border-[#111214] shadow-xs'
+                            : 'bg-white text-[#111214] border-[#e2e1dc] hover:border-[#111214]/40'
+                        }`}
+                      >
+                        <span className="block text-xs font-semibold">{pattern.label}</span>
+                        <span
+                          className={`block text-[11px] tabular-nums mt-0.5 ${
+                            selected ? 'text-emerald-300' : 'text-stone-500'
+                          }`}
+                        >
+                          {formatINR(batch.monthly_fee)}
+                          {pattern.shortSuffix}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-stone-500">
+                  Selected plan:{' '}
+                  <strong className="text-[#111214]">
+                    {getFeePatternMeta(form.feePattern || batch.fee_pattern || 'monthly').label}
+                  </strong>{' '}
+                  — your teacher can adjust this anytime if needed.
+                </p>
               </div>
 
               <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#fafaf8] border border-[#e6e5e0] cursor-pointer">

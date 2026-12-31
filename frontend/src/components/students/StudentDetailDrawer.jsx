@@ -1,4 +1,4 @@
-import { Calendar, Clock, Edit2, Phone, ShieldCheck, Trash2, User } from 'lucide-react';
+import { ArrowRightLeft, Calendar, Clock, Edit2, Phone, ShieldCheck, Trash2, User } from 'lucide-react';
 import { useState } from 'react';
 import { formatINR } from '../../utils/currency';
 import { formatDate, formatMonthKey } from '../../utils/date';
@@ -17,6 +17,7 @@ import { Drawer } from '../common/Drawer';
 export function StudentDetailDrawer({
   student,
   batch,
+  batches = [],
   payments,
   dueDay,
   canManage = true,
@@ -24,11 +25,25 @@ export function StudentDetailDrawer({
   onClose,
   onEdit,
   onDelete,
+  onMoveBatch,
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [movingBatch, setMovingBatch] = useState(false);
 
   if (!student) return null;
+
+  const otherBatches = batches.filter((b) => b.id !== student.batchId);
+
+  const handleMoveBatch = async (targetBatchId) => {
+    if (!onMoveBatch || !targetBatchId || targetBatchId === student.batchId) return;
+    setMovingBatch(true);
+    try {
+      await onMoveBatch(student, targetBatchId);
+    } finally {
+      setMovingBatch(false);
+    }
+  };
 
   const summary = computeStudentFeeSummary(student, payments, dueDay);
   const studentPayments = payments
@@ -116,6 +131,32 @@ export function StudentDetailDrawer({
                 {deleting ? 'Deleting...' : 'Confirm Delete'}
               </Button>
             </div>
+          </div>
+        )}
+
+        {/* Quick Move Between Batches */}
+        {canManage && onMoveBatch && otherBatches.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-[#fafaf8] border border-[#e6e5e0] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 text-xs text-[#111214]">
+              <ArrowRightLeft className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+              <span className="font-semibold">Move to another batch</span>
+            </div>
+            <select
+              aria-label={`Move ${student.name} to another batch`}
+              value={student.batchId}
+              disabled={movingBatch}
+              onChange={(e) => handleMoveBatch(e.target.value)}
+              className="h-9 px-3 text-xs rounded-lg border border-[#e2e1dc] bg-white font-medium text-[#111214] focus:outline-none focus:ring-2 focus:ring-[#111214] disabled:opacity-50"
+            >
+              <option value={student.batchId}>
+                {batch?.name || 'Current Batch'} (Current)
+              </option>
+              {otherBatches.map((target) => (
+                <option key={target.id} value={target.id}>
+                  {target.name} ({target.classLevel})
+                </option>
+              ))}
+            </select>
           </div>
         )}
 

@@ -35,6 +35,7 @@ export function StudentsPage() {
     updateStudent,
     deleteStudent,
     restoreStudentSnapshot,
+    assignStudentToBatch,
   } = useCoachingData();
   const { addToast } = useToast();
 
@@ -89,6 +90,48 @@ export function StudentsPage() {
     () => buildClassFilterOptions(students, batches, { allLabel: 'All' }),
     [students, batches],
   );
+
+  const handleMoveStudentBatch = async (stu, targetBatchId) => {
+    const previousBatchId = stu.batchId;
+    const previousBatch = batchMap.get(previousBatchId);
+    const targetBatch = batchMap.get(targetBatchId);
+    try {
+      await assignStudentToBatch(stu.id, targetBatchId);
+      addToast({
+        type: 'success',
+        title: 'Student moved to new batch',
+        message: `${stu.name} moved to ${targetBatch?.name || 'selected batch'}.`,
+        action:
+          previousBatchId && previousBatchId !== targetBatchId
+            ? {
+                label: 'Undo',
+                onClick: async () => {
+                  try {
+                    await assignStudentToBatch(stu.id, previousBatchId);
+                    addToast({
+                      type: 'info',
+                      title: 'Batch move undone',
+                      message: `${stu.name} moved back to ${previousBatch?.name || 'previous batch'}.`,
+                    });
+                  } catch (undoErr) {
+                    addToast({
+                      type: 'error',
+                      title: 'Undo failed',
+                      message: undoErr?.message || 'Could not restore previous batch.',
+                    });
+                  }
+                },
+              }
+            : null,
+      });
+    } catch (err) {
+      addToast({
+        type: 'error',
+        title: 'Unable to move student',
+        message: err?.message || 'The server rejected this batch transfer.',
+      });
+    }
+  };
 
   const selectedStudent = students.find((s) => s.id === selectedStudentId) || null;
 
@@ -515,6 +558,7 @@ export function StudentsPage() {
       <StudentDetailDrawer
         student={selectedStudent}
         batch={selectedStudent ? batchMap.get(selectedStudent.batchId) : null}
+        batches={batches}
         payments={payments}
         dueDay={settings.monthlyDueDay}
         canManage={canManageStudents}
@@ -526,6 +570,7 @@ export function StudentsPage() {
           setModalOpen(true);
         }}
         onDelete={handleDeleteStudent}
+        onMoveBatch={handleMoveStudentBatch}
       />
     </div>
   );

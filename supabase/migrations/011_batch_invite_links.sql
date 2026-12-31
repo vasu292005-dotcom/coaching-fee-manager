@@ -125,6 +125,9 @@ $$;
 --    Derives owner_id, batch_id, monthly_fee, fee_pattern, class_days, and
 --    is_active STRICTLY from the batch row matching p_token (row-locked).
 -- ----------------------------------------------------------------------------
+DROP FUNCTION IF EXISTS public.register_student_by_invite(text, text, text, text, text, date, boolean);
+DROP FUNCTION IF EXISTS public.register_student_by_invite(text, text, text, text, text, date, boolean, text);
+
 CREATE OR REPLACE FUNCTION public.register_student_by_invite(
   p_token text,
   p_full_name text,
@@ -132,7 +135,8 @@ CREATE OR REPLACE FUNCTION public.register_student_by_invite(
   p_parent_name text DEFAULT '',
   p_parent_phone text DEFAULT '',
   p_joining_date date DEFAULT CURRENT_DATE,
-  p_guardian_consent boolean DEFAULT false
+  p_guardian_consent boolean DEFAULT false,
+  p_fee_pattern text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -147,6 +151,7 @@ DECLARE
   v_phone_digits text;
   v_batch record;
   v_class_level text;
+  v_fee_pattern text;
   v_class_days text;
   v_code_token text;
   v_student_code text;
@@ -223,6 +228,10 @@ BEGIN
   END IF;
 
   v_class_level := COALESCE(NULLIF(btrim(p_class_level), ''), v_batch.class, '11th');
+  v_fee_pattern := COALESCE(NULLIF(btrim(lower(COALESCE(p_fee_pattern, ''))), ''), COALESCE(v_batch.fee_pattern, 'monthly'));
+  IF v_fee_pattern NOT IN ('monthly', 'quarterly', 'half_yearly', 'annual') THEN
+    RAISE EXCEPTION 'Invalid fee payment plan selected.' USING ERRCODE = '22023';
+  END IF;
   v_class_days := COALESCE(NULLIF(array_to_string(v_batch.days, ', '), ''), 'As scheduled');
   v_code_token := regexp_replace(upper(v_class_level), '[^0-9]', '', 'g');
   IF v_code_token = '' THEN
@@ -271,7 +280,7 @@ BEGIN
     v_parent_name,
     v_parent_phone,
     COALESCE(v_batch.monthly_fee, 0),
-    COALESCE(v_batch.fee_pattern, 'monthly'),
+    v_fee_pattern,
     v_joining,
     true
   );
@@ -301,7 +310,7 @@ BEGIN
     'centre_name', COALESCE(v_centre, 'Coaching Fee Manager'),
     'joining_date', v_joining::text,
     'monthly_fee', COALESCE(v_batch.monthly_fee, 0),
-    'fee_pattern', COALESCE(v_batch.fee_pattern, 'monthly'),
+    'fee_pattern', v_fee_pattern,
     'message', 'You have been added to ' || COALESCE(v_batch.batch_name, 'this batch') || '. Your teacher can now manage your fee schedule.'
   );
 END;
@@ -310,7 +319,7 @@ $$;
 -- Keep direct table access blocked for anon; allow ONLY the two scoped RPCs
 REVOKE ALL ON TABLE public.batches, public.students, public.app_settings, public.profiles FROM anon;
 GRANT EXECUTE ON FUNCTION public.get_batch_invite_preview(text) TO anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.register_student_by_invite(text, text, text, text, text, date, boolean) TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.register_student_by_invite(text, text, text, text, text, date, boolean, text) TO anon, authenticated, service_role;
 
 -- Reload PostgREST schema cache immediately
 NOTIFY pgrst, 'reload schema';

@@ -128,7 +128,7 @@ class BatchInvitesTests(unittest.TestCase):
         )
         self.assertEqual(bad_consent.status_code, 422)
 
-        # Valid student registration adds student strictly to Teacher A's batch
+        # Valid student registration with custom fee_pattern adds student strictly to Teacher A's batch
         reg_res = self.client.post(
             f"/api/public/batches/{token}/register",
             json={
@@ -136,6 +136,7 @@ class BatchInvitesTests(unittest.TestCase):
                 "class_level": "10th",
                 "parent_name": "Anil Verma",
                 "parent_phone": "9876543210",
+                "fee_pattern": "quarterly",
                 "guardian_consent": True,
                 "owner_id": mock_store.MOCK_TEACHER_B_ID,  # Must be ignored server-side
                 "monthly_fee": 1,  # Must be ignored server-side
@@ -145,6 +146,7 @@ class BatchInvitesTests(unittest.TestCase):
         created = reg_res.json()
         self.assertEqual(created["batch_name"], "Morning Physics")
         self.assertEqual(created["monthly_fee"], 2500)
+        self.assertEqual(created["fee_pattern"], "quarterly")
         self.assertTrue(created["student_code"].startswith("JOIN-10-"))
 
         # Verify ownership and isolation: Teacher A sees Kiran, Teacher B does NOT

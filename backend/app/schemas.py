@@ -204,6 +204,7 @@ class PublicStudentRegisterRequest(BaseModel):
     class_level: Optional[ClassLevel] = None
     parent_name: str = Field(..., min_length=2, max_length=120)
     parent_phone: str = Field(..., min_length=10, max_length=20)
+    fee_pattern: Optional[FeePattern] = None
     joining_date: Optional[date] = None
     guardian_consent: bool = Field(..., description="Parent/guardian consent confirmation")
     website: Optional[str] = Field(default="", max_length=120, description="Honeypot spam field")

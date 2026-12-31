@@ -100,6 +100,7 @@ export const batchService = {
         class_level: String(formValues.classLevel || '').trim() || null,
         parent_name: String(formValues.parentName || '').trim(),
         parent_phone: String(formValues.parentPhone || '').trim(),
+        fee_pattern: formValues.feePattern || null,
         joining_date: formValues.joiningDate || null,
         guardian_consent: Boolean(formValues.guardianConsent),
         website: String(formValues.website || ''),
